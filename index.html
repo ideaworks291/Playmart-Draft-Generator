@@ -619,9 +619,19 @@ const STORES = {
     carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ'], // 画面に出す配送方法
     defaultCarrier: 'ゆうパック', // 読込時・リセット時に選ぶ配送方法
     defaultMode: 'check',         // 読込時のモード（check＝①動作確認／draft-input＝②下書き）
-    outputLayout: 'standard',     // ヤフオクHTMLの骨格（手順3の間だけの仮の切替。手順4で幸浦版ベースに一本化する）
     hasConveniPayment: true,      // お支払い・領収書の欄に「コンビニ決済」を載せるか
     questionPolicy: 'decline',    // 注意事項の最後：decline＝質問には個別対応しない／accept＝質問欄で受け付ける（B-13）
+    warrantyOnPickupJitbox: false, // JITBOX・直接引取のみでも「発送・配送について」に初期動作保証を出すか（B-12。保留中のため設定で切替）
+    // 商品のお渡し方法（JITBOX・直接引取のみで出す囲み）に差し込む拠点の値。
+    // 空欄の項目はその文ごと出さない（統合前の通常版に無かった文を、確認前に約束してしまわないため）
+    pickupLocationText: '石川県小松市', // 未確認：統合前の通常版の「〇〇県〇〇市にございます当方の倉庫」から仮置き
+    pickupHoursText: '対応可能時間【10:00~19:00】土日祝のお引き取りも可能でございます。', // 未確認：統合前の通常版から仮置き
+    pickupSiteRuleText: '',        // 未確認：敷地への立ち入りの注意（統合前の通常版には無い）
+    pickupCarrierCollect: false,   // 未確認：落札者手配の配送業者による集荷に応じるか（統合前の通常版には無い）
+    jitboxVehicle: '',             // 未確認：JITBOXの車両（例「4トン車」）。空欄なら車両・建物1階までの文を出さない
+    jitboxHokkaidoFeeText: '',     // 未確認：JITBOXの北海道向け送料の目安（統合前の通常版には無い）
+    // 値を確認できていない項目（docs/store-check-items.md と対応。確認できたらここから消す）
+    unconfirmed: ['pickupLocationText', 'pickupHoursText', 'pickupSiteRuleText', 'pickupCarrierCollect', 'jitboxVehicle', 'jitboxHokkaidoFeeText'],
     // CSV「配送グループ」列用の対応表（ストアクリエイターProの配送グループ設定と対応）。
     // 店舗ごとに使う配送業者・グループ番号が異なるため、店舗単位で持たせている。
     // 未定義のキャリア（例：石川小松店では使っていない西濃運輸）は resolveShippingGroup()
@@ -647,7 +657,6 @@ const STORES = {
     freqCityText: '大阪府門真市',
     freqHz: '60', // 電源周波数（注意事項の「電源周波数：○○Hzエリア」に差し込む）
     contactEmail: 'hoshino@unisound.co.jp', // 担当者確認済み
-    weightAsHeading: true, // 重量を「◆サイズ◆」内でなく独立した「◆重量◆」見出しで出力する（JITBOXの重量表記は対象外）
     showOnLandingPage: true, // トップページ（パラメータなし時）のタイルに表示するか
     shortName: '大阪門真店', // トップページのタイルに表示する短い店舗名
     showStringHeightField: true, // ギターカテゴリで「弦高」入力欄を表示するか（大阪門真店の実テンプレートに存在する項目）
@@ -655,9 +664,16 @@ const STORES = {
     carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ', '西濃運輸'],
     defaultCarrier: 'ゆうパック',
     defaultMode: 'check',
-    outputLayout: 'standard',
     hasConveniPayment: true,
     questionPolicy: 'decline',
+    warrantyOnPickupJitbox: false,
+    pickupLocationText: '大阪府門真市', // 未確認：統合前の通常版から仮置き
+    pickupHoursText: '対応可能時間【10:00~19:00】土日祝のお引き取りも可能でございます。', // 未確認：統合前の通常版から仮置き
+    pickupSiteRuleText: '',
+    pickupCarrierCollect: false,
+    jitboxVehicle: '',
+    jitboxHokkaidoFeeText: '',
+    unconfirmed: ['address', 'phone', 'pickupLocationText', 'pickupHoursText', 'pickupSiteRuleText', 'pickupCarrierCollect', 'jitboxVehicle', 'jitboxHokkaidoFeeText', 'shippingGroupMap'],
   },
   // 横浜幸浦（シート上「横浜幸浦ESR」＝出力上「PLAYMART 横浜倉庫」＝画面表示「ESR幸浦用」）。
   // 2026-12 までは legacy/sachiura_oldtpl.html（独立コピー）で運用していたものを1拠点として取り込んだ。
@@ -676,16 +692,20 @@ const STORES = {
     carriers: ['ヤマト運輸', 'JITBOX', '直接引取のみ'],
     defaultCarrier: 'ヤマト運輸',
     defaultMode: 'draft-input', // 2026-12-11 から②ヤフオク下書き（入力から）で開く
-    outputLayout: 'sachiura',
     hasConveniPayment: false,   // 決定事項：確認中のため当面は現状維持（なし）
     questionPolicy: 'accept',
-    // 直接引取の案内（幸浦の実テンプレートより）
+    warrantyOnPickupJitbox: true, // 統合前の幸浦版はどの配送方法でも初期動作保証を出していた
+    // 商品のお渡し方法（幸浦の実テンプレートより）
     pickupLocationText: '横浜市金沢区',
     pickupHoursText: '土・日・月曜は終日対応不可となります。その他曜日の対応可能時間は11:00～13:00・14:00～18:00となります。',
+    pickupSiteRuleText: '当方の案内にて商品をお渡しさせていただきます。許可のない敷地内への立ち入りはご遠慮ください。',
+    pickupCarrierCollect: true,
+    jitboxVehicle: '4トン車',
+    jitboxHokkaidoFeeText: '(道内のエリアにより49,720から55,880円(税込)/本程度の配送料を頂戴いたします。)',
     // shippingGroupMap は未設定（ストアクリエイターProの配送グループ番号が未確認）→ CSVの配送グループ列は空欄になる
+    unconfirmed: ['shippingCity', 'shippingGroupMap', 'hasConveniPayment'],
   },
 };
-// weightAsHeadingを明示していない店舗は既定でfalse（従来通りサイズ欄内に重量を表示）
 // showOnLandingPageをfalseにする、または省略すると、準備中の店舗をトップページのタイルから除外できる
 
 // URLの?store=から店舗キーを取得する。
@@ -712,13 +732,13 @@ document.getElementById('header-store-name').textContent = STORE.shortName || ST
 // 配送方法：拠点で使わないものは隠し、既定の配送方法を選んでおく。
 // 隠すだけで要素は残す（貼付復元・リセットなど他の処理が value で探すため）。
 // 他拠点専用の配送方法が選ばれたまま生成されないよう、既定の選択は必ずこの拠点の一覧から選ぶ。
-const IS_SACHIURA_LAYOUT = STORE.outputLayout === 'sachiura';
 document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
   r.closest('label').classList.toggle('hidden', !STORE.carriers.includes(r.value));
   r.checked = (r.value === STORE.defaultCarrier);
 });
+// ヤフオクHTMLの付属品欄は固定文（掲載画像にあるものがすべて）のため、このチェックはメモにだけ効く。押しても出力が変わらず戸惑わないよう明記する
 { const note = document.getElementById('acc-photo-note');
-  if(note && IS_SACHIURA_LAYOUT) note.textContent = '（自社記録メモ用。ヤフオクHTMLの付属品欄は固定文言のため変化しません）'; }
+  if(note) note.textContent = '（自社記録メモ用。ヤフオクHTMLの付属品欄は固定文言のため変化しません）'; }
 
 // ===== トップページ（店舗が確定できない場合に店舗選択タイルを表示） =====
 (function initLandingPage() {
@@ -937,28 +957,6 @@ const OP_OPTS = {
 // 言い回しを変えるときはここだけを直せばよい。統合後は全拠点がこの1か所を共有する。
 // ※複数行の文言は、2行目以降を行頭から書くこと（字下げすると出力に空白が入ってしまう）。
 const WORDING = {
-  // 商品詳細の「◆注意事項◆」に入るカテゴリ別の注意（統合前の通常版の書式。撮影機材の注意を各カテゴリに含む）。
-  // 該当カテゴリがない場合は guitar を使う。手順4で caution（幸浦版ベース）に一本化して削除する予定
-  cautionStandard: {
-  guitar:'ギターやベースに関しましては、「トラスロッドに触ってほしくない」というお声を多くいただきましたので、特記がない限り、ロッドの引きしろ確認はいたしておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  audio:`オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
-  speaker:'スピーカーの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  turntable:`ベルト等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
-  wind:'管楽器に関しましては、商品到着後、ご落札者様側にてメンテナンスをされることを前提にご入札ください。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  violin:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  shamisen:'皮・糸等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・棹の材質および仕様に関する記載は、専門的な鑑定によるものではなく、外観からの推定によるものです。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  cartridge:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  tube:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  cymbal:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  other:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  keyboard:'鍵盤楽器の音質・音程に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  drum:'チューニングの状態やヘッドの張り具合等につきましては、状態ランクには加味されておりません。ご落札者様側にて調整されることを前提にご入札ください。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  effector:'エフェクターの音質・音色の感じ方には個人差がございます。測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  percussion:'スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
-  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・キャスター等の可動部は見た目以上の抵抗がある場合がございます。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
-  camera:'カメラ本体の動作確認は簡易的なものであり、全ての機能・精度を保証するものではございません。<BR>\n・センサーのゴミ・汚れ、レンズ内のカビ・クモリ等は使用状況により見え方が異なる場合がございます。<BR>\n・付属レンズ、バッテリー、充電器等は特記がない限り本体のみの出品となります。',
-  },
-
   // ページ冒頭の初期保証バナー（保証のあるランクのみ表示）
   banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
 <CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></B></TD></TR></TABLE></CENTER></TABLE>`,
@@ -987,54 +985,13 @@ const WORDING = {
 ・入金確認後に出荷手配を致します。<BR>
 （<B><FONT COLOR=#FBC46C>原則入金確認後3営業日以内に発送</FONT></B>いたしますが、大型や重量のある製品はお時間をいただく場合もございます。）`,
 
-  // 「発送・配送について」：JITBOX・直接引取
-  shippingJitbox: `<B><FONT SIZE=6>こちらの商品は基本的に${STORE.shippingArea}にございます<BR><FONT COLOR=#FBC46C>【当方倉庫での直接引取のみ】</FONT>となります。 </FONT><BR>
-※受け取り先が法人事務所・倉庫などに限りヤマト運輸JITBOXチャーター便による配送が可能です。<BR>
-※JITBOXによる配送をご利用の場合等、北海道等一部地域への配送料がご落札後の案内となる場合がございます。</B><BR><BR>
-<FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
-■必ず事前にご連絡の上、${STORE.freqCityText}にございます当方の倉庫まで、お引取にお越しください。<BR>
-■原則、2週間以内でのお取引完了をお願いいたしております。<BR>
-対応可能時間【10:00~19:00】土日祝のお引き取りも可能でございます。<BR>
-<BR>
-<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</FONT></B><BR>
-<FONT COLOR=#FBC46C><B>■個人宅へのお届けはできません。取引ナビのお届け先欄には「法人名」やお店等の「屋号・商号」をご入力ください。<BR></B></FONT>
-■ご落札後メッセージにて「①配送希望日時」「②日中確実にご対応が可能なお電話番号」をご連絡ください。<BR>
-■取引ナビご要望欄に「JITBOXチャーター便希望」の旨ご記載ください。`,
-
-  // 「発送・配送について」：直接引取のみ
-  shippingPickupOnly: `<B><FONT SIZE=6>こちらの商品は基本的に${STORE.shippingArea}にございます<BR><FONT COLOR=RED>【当方倉庫での直接引取のみ】</FONT>となります。 </FONT><BR>
-
-・メールアドレスのご登録誤りによる連絡の不着が多数発生いたしております。連絡先には必ず正しいメールアドレスをご登録の上、「<FONT COLOR=RED><B>${STORE.contactEmail}</B></FONT>」の受信許可設定をお願いいたします。<BR>
-・取引ナビご入力より2日経過いたしましても当方からのメールが届きません場合は、受信設定を見直していただきますとともに、「迷惑メールフォルダ」「ゴミ箱」等もご確認ください。<BR>
-
-</FONT>`,
-
-  // 「◆動作◆」の最後に付く、G/Jランク共通の免責（動確不要品では出さない）
-  opDisclaimerGJ: '・★現状品・ジャンク品につきましては原則保証対象外となりますのでご理解のある方のみご入札をお願いいたします。<BR>\n',
-
-  // 「◆付属品◆」：写真のもので全て（チェック時、または付属品の入力が何もないとき）
-  accessoriesAllInPhoto: '・★写真のもので全てになります。<BR>',
-
-  // 「◆外観◆」の1行目（全ランク共通）
-  appearanceLead: `・★多少の傷や汚れ等、使用感・経年感が見受けられる外観となります。<BR>`,
-
-  // 「商品ランク概要」の表（ランクの説明）
-  rankOverviewTable: `<TABLE BGCOLOR=#000000 BORDER=0 CELLPADDING=10 CELLSPACING=1 WIDTH=720>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#F79285><B>A</B></FONT></TD><TD ALIGN=center BGCOLOR=#FFFFFF VALIGN=middle WIDTH=80><FONT SIZE=3><B><SMALL>新品/新同品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>未使用：未開封または購入から期間が経っておらず一度も使用していない。</SMALL></FONT></TD></TR>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#3CB371><B>B</B></FONT></TD><TD ALIGN=center BGCOLOR=#FFFFFF VALIGN=middle><FONT SIZE=3><B><SMALL>良品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>わずかなキズ等、若干の使用感・経年感はあるが、全体的に良好な印象を受ける商品。</SMALL></FONT></TD></TR>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#808000><B>C</B></FONT></TD><TD ALIGN=center BGCOLOR=#FFFFFF VALIGN=middle><FONT SIZE=3><B><SMALL>並品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>使用感・経年感や、軽度な破損・欠損等は見受けられるが、通常使用において問題のない商品。</SMALL></FONT></TD></TR>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#DAA520><B>D</B></FONT></TD><TD ALIGN=center BGCOLOR=#ffffff VALIGN=middle><FONT SIZE=3><B><SMALL>難あり品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>大きなキズや汚れ、破損・欠損等はあるが、通常使用に問題ない商品。</SMALL></FONT></TD></TR>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#800080><B>J</B></FONT></TD><TD ALIGN=center BGCOLOR=#ffffff VALIGN=middle><FONT SIZE=3><B><SMALL>ジャンク品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>故障や破損、欠品等、様々な理由にて通常使用できない商品。</SMALL></FONT></TD></TR>
-<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=#B1063A><B>G</B></FONT></TD><TD ALIGN=center BGCOLOR=#ffffff VALIGN=middle WIDTH=80><FONT SIZE=3><B><SMALL>現状渡し品</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>動作確認を行っていない等、目視など簡易的な検査のみ、正常な動作のお約束ができない商品。</SMALL></FONT></TD></TR>
-</TABLE>`,
-
   // 「お取引の流れ」の本文
   tradeFlow: `    ・ご落札後は取引ナビにて必要事項をご入力後に送信ください。<BR>
     ※取引ナビのご送信方法につきましては「ヤフオク!ヘルプ-ヤフオク!ストアから落札した場合」もご参照ください。<BR>
     ・<B><FONT COLOR=#FBC46C>落札後48時間以内</FONT></B>のご入力をお願い致します。<BR>
     ・取引ナビご入力の際は、必ず<B><FONT COLOR=#FBC46C>「配送方法」</FONT></B>をお選びください。未選択の場合、エラーにより先に進むことができない状態となります。<BR>
     ・連絡は原則メールにて差し上げておりますので、<B><FONT COLOR=#FBC46C>「${STORE.contactEmail}」</FONT></B>の受信許可設定をお願いいたします。<BR>
-    ・万が一当方からのメールをご確認いただけない場合は、迷惑メールフォルダ等を含めてご確認ください。`,
+    ・万が一当方からのメールをご確認いただけない場合は、迷惑メールフォルダ等を含めてご確認ください。<BR>`,
 
   // 「お支払い」の本文
   payment: `    ・落札代金（<B><FONT COLOR=#FBC46C>商品代金＋消費税＋送料</FONT></B>）のご入金をお願い致します。<BR>
@@ -1118,7 +1075,8 @@ ${STORE.shippingArea}にございます当方倉庫での直接引取をご希�
   drum:'チューニングの状態やヘッドの張り具合等につきましては、状態ランクには加味されておりません。ご落札者様側にて調整されることを前提にご入札ください。',
   effector:'エフェクターの音質・音色の感じ方には個人差がございます。測定器等での正確な数値等の計測は行っておりません。',
   percussion:'',
-  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  // キャスターの文は統合前の通常版から残す（決定事項 B-7/B-8：撮影機材の文は付属品欄に一本化、キャスターの文はギターアンプに残す）
+  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・キャスター等の可動部は見た目以上の抵抗がある場合がございます。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
   camera:'カメラ本体の動作確認は簡易的なものであり、全ての機能・精度を保証するものではございません。<BR>\n・センサーのゴミ・汚れ、レンズ内のカビ・クモリ等は使用状況により見え方が異なる場合がございます。<BR>\n・付属レンズ、バッテリー、充電器等は特記がない限り本体のみの出品となります。',
   },
 
@@ -1158,15 +1116,16 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
 予告なくお取引のキャンセルとさせていただきます。<BR>
 </B></FONT>`,
 
-  // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す
+  // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す。
+  // 場所・受付時間・敷地の注意・集荷対応は拠点で変わりうるため STORE の値で組み立てる（空欄・false の文は出さない）
   pickupBlock: `<B><FONT COLOR=#cc0000>★</FONT><FONT COLOR=RED>必ずお読みください!!</FONT> 商品のお渡し方法につきまして</B><BR><HR>
 <FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
 ・事前にご連絡の上、${STORE.pickupLocationText}にございます当方の倉庫までお引取にお越しください。<BR>
 ・ご落札から2週間以内でのお引取をお願いいたしております。<BR>
 ・${STORE.pickupHoursText}<BR>
-・当方の案内にて商品をお渡しさせていただきます。許可のない敷地内への立ち入りはご遠慮ください。<BR>
-・お渡しの際に「オークションID」や「取引番号」を照会させていただく場合がございます。<BR>
-・また、ご落札者様側にて手配をしていただけましたら、ご指定の配送業者による集荷への対応が可能でございます。その際の送料は、ご落札者様側負担となります。<BR>
+${STORE.pickupSiteRuleText ? `・${STORE.pickupSiteRuleText}<BR>
+` : ''}・お渡しの際に「オークションID」や「取引番号」を照会させていただく場合がございます。<BR>
+${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配をしていただけましたら、ご指定の配送業者による集荷への対応が可能でございます。その際の送料は、ご落札者様側負担となります。<BR>
 <BR>
 <FONT SIZE=3 COLOR=#FF0000><B>
 ※商品代金に送料は含まれておりません。<BR>
@@ -1175,9 +1134,9 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
 ※配送によるお渡しをご希望の場合は、配送業者・ご担当者様名や、ご希望の集荷日時等を、ご落札後にご連絡ください。<BR>
 ※また集荷の際、ご担当者様に「オークションID」や「取引番号」を照会させていただく場合がございますので、申し送りをお願いいたします。<BR>
 </B></FONT>
-上記内容につきましてご理解の上、ご入札くださいますようお願いいたします。`,
+`}上記内容につきましてご理解の上、ご入札くださいますようお願いいたします。`,
 
-  // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける
+  // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける。車両・北海道の送料目安は STORE の値
   jitboxCharterBlock: `<BR><BR>
 <FONT SIZE=3><B>②【JITBOXチャーター便】の場合</FONT></B><BR>
 <FONT COLOR=RED><B>・個人宅へのお届けはできません。取引ナビのお届け先欄には「法人名」やお店等の「屋号・商号」をご入力ください。<BR>
@@ -1187,9 +1146,9 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
 ・配送指定日時にお受け取りいただけず持ち戻りとなりました場合、商品は当方への返送となります。その場合、当方への返送料・再送料につきましてはお客様負担となります。<BR>
 ・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></FONT></B>
 ・取引ナビの「お届け方法」は必ず「JITBOXチャーター便」をお選びください。なお、商品代金に送料は含まれておりません。<BR>
-・お届けは4トン車となります。4トン車が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
+${!STORE.jitboxVehicle ? '' : `・お届けは${STORE.jitboxVehicle}となります。${STORE.jitboxVehicle}が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
 ※階上等の「縦持ち」・人力による台車移動等の「横持ち」をはじめ、配送のオプションは原則ご利用いただけません。<BR>
-・北海道等一部地域への配送料がご落札後の案内となる場合がございます。(道内のエリアにより49,720から55,880円(税込)/本程度の配送料を頂戴いたします。)<BR>
+`}・北海道等一部地域への配送料がご落札後の案内となる場合がございます。${STORE.jitboxHokkaidoFeeText}<BR>
 ・ご連絡の確認から集荷まで1週間以内を予定いたしております。それ以降になる場合は別途ご案内を差し上げます。<BR>
 ・原則ドライバー1名での配送となります。重量物の場合、荷下ろしをお手伝いいただきます。<BR>
 ・商品は現状にて配送業者にお渡しいたします。当方での梱包・養生等はいたしておりません。<BR>
@@ -1197,9 +1156,6 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
 };
 
 // 組み立て済みの文（WORDING の中では他の項目を参照できないため、定義の後で組み立てる）
-// 通常配送・西濃：本文の後に初期動作保証を続ける（統合前の通常版と同じ並び）
-WORDING.shippingNormal = WORDING.shippingNormalBody + '<BR>\n<BR>\n初期動作保証について<BR>\n' + WORDING.warranty;
-WORDING.shippingSeino = WORDING.shippingSeinoBody + '<BR>\n<BR>\n初期動作保証について<BR>\n' + WORDING.warranty;
 // 注意事項：共通部分＋拠点の設定（questionPolicy）に応じた質問対応の行
 WORDING.notes = WORDING.notesBase + WORDING.notesQuestion[STORE.questionPolicy];
 
@@ -1915,8 +1871,8 @@ function updateCarrierColor() {
 function onCarrierChange() {
   const v = document.querySelector('input[name=carrier]:checked').value;
   const isNormalSizeCarrier = v==='ゆうパック' || v==='佐川急便' || v==='ヤマト運輸' || v==='西濃運輸';
-  // 直接引取のみでも三辺・重量を出す拠点（幸浦の書式）は、JITBOX用の入力欄を共有して表示する
-  const isPickupWithDims = v==='直接引取のみ' && IS_SACHIURA_LAYOUT;
+  // 直接引取のみでも三辺・重量を出す（B-6）。JITBOX用の入力欄を共有して表示する
+  const isPickupWithDims = v==='直接引取のみ';
   document.getElementById('size-normal-area').classList.toggle('hidden', !isNormalSizeCarrier);
   document.getElementById('size-jitbox-area').classList.toggle('hidden', v!=='JITBOX' && !isPickupWithDims);
   // 「2台に分けて梱包する」はJITBOXチャーター便限定の機能のため、直接引取のみでは非表示にし強制OFFにする
@@ -2202,7 +2158,7 @@ function normalizeFreeText(text) {
 
 // ===== 幸浦の書式（統合前の幸浦版の骨格）の部品 =====
 // 幅の指定（2026-12-11 変更）。現行ページ・通常版は 帯64%／本文58%。スマホで本文が約199pxと狭いため、幸浦で広げた。
-// 決定事項（2026-12-15）で全拠点この幅に揃える予定（手順4）
+// 決定事項（2026-12-15）で全拠点この幅に揃えた
 const HEAD_W = '95%';
 const BODY_W = '90%';
 // セクション見出し（マロン色の帯）
@@ -2232,9 +2188,10 @@ ${RANK_CFG.overviewOrder.map(r => `<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=m
 </TABLE>`;
 }
 
-// 幸浦の書式でヤフオクHTMLを組み立てる（統合前の幸浦版と1文字も変えない。tests/snapshots/sachiura で照合）
-function buildYahooHtmlSachiura(p) {
-  const { rank, rankInfo, cat, carrier, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines } = p;
+// ヤフオクHTMLを組み立てる（全拠点共通。骨格は統合前の幸浦版。決定事項 2026-12-15）。
+// 拠点で変わるのは STORE の値だけにし、骨格の分岐は持たない（拠点ごとに書式がずれていくのを防ぐため）
+function buildYahooHtml(p) {
+  const { rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines } = p;
   // 動作欄直後に付く免責文。G・Jのみ（A〜Dは「初期動作保証について」でカバーするため何も出さない）
   const opDisclaimer = ['G','J'].includes(rank) ? WORDING.opDisclaimer[rank] : '';
 
@@ -2249,11 +2206,26 @@ function buildYahooHtmlSachiura(p) {
   }
 
   // 発送・配送について：JITBOX/直接引取のみは上の①②の案内と矛盾するため、通常配送の文（倉庫来店引取不可など）は出さない。
-  // 初期動作保証は独立見出しにせず、このボックス内に「初期動作保証について」の小見出しで続ける（現行ページの書式）
-  // TODO(手順4)：西濃・複数個口の文もこの書式で出せるようにする（今は幸浦が使わない配送方法のため未対応）
-  const shippingBoxContent = (carrier === 'JITBOX' || carrier === '直接引取のみ') ? '' : WORDING.shippingNormalBody;
-  const shippingAndWarranty = (shippingBoxContent ? shippingBoxContent + '<BR>\n<BR>\n' : '') + '初期動作保証について<BR>\n' + WORDING.warranty;
+  // 西濃・複数個口は統合前の通常版の文を使う（B-11。幸浦版には無かった）
+  const isPickupOrJitbox = carrier === 'JITBOX' || carrier === '直接引取のみ';
+  let shippingBoxContent = '';
+  if(isPickupOrJitbox) shippingBoxContent = '';
+  else if(carrier === '西濃運輸') shippingBoxContent = WORDING.shippingSeinoBody;
+  else if(multiChk && multiVal) shippingBoxContent = WORDING.shippingMulti(carrier, multiVal);
+  else shippingBoxContent = WORDING.shippingNormalBody;
+  // 初期動作保証は独立見出しにせず、このボックス内に「初期動作保証について」の小見出しで続ける（現行ページの書式）。
+  // JITBOX・直接引取のみで出すかは拠点の設定（B-12。保留中のため両案を残す）
+  const showWarranty = !isPickupOrJitbox || STORE.warrantyOnPickupJitbox;
+  const shippingAndWarranty = [shippingBoxContent, showWarranty ? '初期動作保証について<BR>\n' + WORDING.warranty : '']
+    .filter(Boolean).join('<BR>\n<BR>\n');
   const caution = WORDING.caution[cat];
+  // 店舗情報：住所・電話・営業時間・定休日は値のある拠点だけ出す（幸浦は店舗名のみ）
+  const storeInfoLines = [];
+  if(STORE.address) storeInfoLines.push(`住所：${STORE.address}`);
+  if(STORE.phone) storeInfoLines.push(`電話：${STORE.phone}`);
+  if(STORE.hours) storeInfoLines.push(`営業時間：${STORE.hours}`);
+  if(STORE.closedDay) storeInfoLines.push(`定休日：${STORE.closedDay}`);
+  const storeInfoBlock = storeInfoLines.length ? `\n    <BR><FONT SIZE=3>${storeInfoLines.join('<BR>\n    ')}</FONT><BR>` : '';
 
   return `${pickupWarning}${rankInfo.banner ? WORDING.banner+'\n\n' : ''}<CENTER>
 <BR>${sectionHeading('商　品　詳　細')}
@@ -2296,7 +2268,7 @@ ${pickupBlock ? `<BR>${sectionBox(pickupBlock)}\n` : ''}
 <TABLE BORDER=0 WIDTH=${BODY_W}>
   <TR><TD ALIGN=left>
     ${detailHeading('店舗名')}
-    <FONT SIZE=3 COLOR=#000000>${STORE.storeName}</FONT>
+    <FONT SIZE=3 COLOR=#000000>${STORE.storeName}</FONT>${storeInfoBlock}
   </TD></TR>
   <TR><TD ALIGN=left>
     ${detailHeading('発送元エリア')}
@@ -2310,7 +2282,7 @@ ${buildRankOverviewTable()}
 <BR><BR>
 
 ${sectionHeading('お　取　引　の　流　れ')}
-${sectionBox(WORDING.tradeFlow + '<BR>')/* 幸浦版は最終行の末尾にも<BR>がある（手順4で一本化するときに揃える） */}
+${sectionBox(WORDING.tradeFlow)}
 <BR><BR>
 
 ${sectionHeading('お 支 払 い')}
@@ -2321,13 +2293,18 @@ ${sectionHeading('領 収 書 ・ 適 格 請 求 書 の 発 行 に つ い �
 ${sectionBox(WORDING.receipt)}
 <BR><BR>
 
-${sectionHeading('発 送 ・ 配 送 に つ い て')}
+${!shippingAndWarranty ? '' : `${sectionHeading('発 送 ・ 配 送 に つ い て')}
 ${sectionBox(shippingAndWarranty)}
 <BR><BR>
 
-${sectionHeading('注　意　事　項', '#951327')}
+`}${sectionHeading('注　意　事　項', '#951327')}
 ${sectionBox(WORDING.notes)}
 <BR><BR>
+
+${sectionHeading('他　店　舗　情　報')}
+${sectionBox(`${WORDING.otherStoresIntro}
+<BR>
+${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new>■${s.name === 'UNISOUND RECORDS' ? '' : 'PLAYMART '}${s.name}</A></B></FONT><BR>`).join('\n<BR>\n')}`)}
 
 </CENTER>`;
 }
@@ -2510,11 +2487,8 @@ function generate() {
   allOpItems.forEach(o => { opLines += `・★${o}<BR>\n`; });
   opFrees.forEach(o => { opLines += `・★${o}<BR>\n`; });
   if(noSoundLine) opLines += `・★${noSoundLine}<BR>\n`;
-  // 幸浦の書式では、G/Jの保証対象外の旨は動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に
-  // 含まれているため、ここでは足さない（重複表示を避けるため）
-  if(isGJ && opToggle && !IS_SACHIURA_LAYOUT) {
-    opLines += WORDING.opDisclaimerGJ;
-  }
+  // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
+  // ここでは足さない（重複表示を避けるため。B-4）
 
   // サイズ
   const normalDimsChk = document.getElementById('normal-dims-chk').checked;
@@ -2563,8 +2537,8 @@ function generate() {
       if(h||w||d) jitboxShort += ` H約${h}mm×W約${w}mm×D約${d}mm`;
       if(jitboxWeightChk && jitboxWeightFmt) jitboxShort += ` ${jitboxWeightFmt}`;
     }
-  } else if(carrier === '直接引取のみ' && IS_SACHIURA_LAYOUT) {
-    // 幸浦の書式：JITBOX用の入力欄（H/W/D・重量）を共有して三辺・重量も出す。「2台に分けて梱包」はJITBOX限定のため対象外
+  } else if(carrier === '直接引取のみ') {
+    // JITBOX用の入力欄（H/W/D・重量）を共有して三辺・重量も出す。「2台に分けて梱包」はJITBOX限定のため対象外
     const h = document.getElementById('jitbox-h').value.trim();
     const w = document.getElementById('jitbox-w').value.trim();
     const d = document.getElementById('jitbox-d').value.trim();
@@ -2578,42 +2552,26 @@ function generate() {
     jitboxShort = '直接引取のみ';
     if(h||w||d) jitboxShort += ` H約${h}mm×W約${w}mm×D約${d}mm`;
     if(pickupWeightChk && pickupWeightFmt) jitboxShort += ` ${pickupWeightFmt}`;
-  } else if(carrier === '直接引取のみ') {
-    sizeLines += `・★【当方倉庫での直接引取のみ】<BR>`;
   } else if(multiChk && multiVal) {
     sizeLines += `・★【${carrier}・${multiVal}】<BR>`;
-    // 幸浦の書式は重量を必ず「◆重量◆」に出すため、ここには出さない
-    if(weightChk && weightFmt && !STORE.weightAsHeading && !IS_SACHIURA_LAYOUT) sizeLines += `\n・★【重量：${weightFmt}】<BR>`;
-  } else if(IS_SACHIURA_LAYOUT) {
-    // 幸浦の書式：通常配送は運送会社・サイズ区分の行を出さない（送料はヤフオク側の「送料詳細」に出るため）。
-    // 三辺・重量は下の「◆重量◆」に出す
+    // 重量は必ず「◆重量◆」に出すため、ここには出さない（B-5）
   } else {
-    sizeLines += `・★【${carrier}・${sizeFmt}】<BR>`;
-    if(normalDimsChk && normalDimsFmt) sizeLines += `\n・★【${normalDimsFmt}】<BR>`;
-    if(weightChk && weightFmt && !STORE.weightAsHeading) sizeLines += `\n・★【重量：${weightFmt}】<BR>`;
+    // 通常配送は運送会社・サイズ区分の行を出さない（送料はヤフオク側の「送料詳細」に出るため。B-5）。
+    // 三辺・重量は下の「◆重量◆」に出す
   }
 
-  // 重量（独立見出し）：店舗設定でweightAsHeadingが有効な場合のみ、通常サイズ・複数個口の重量を
-  // 「◆サイズ◆」ではなく別セクション「◆重量◆」として出力する。JITBOX・直接引取のみは対象外（現状維持）。
-  // 幸浦の書式（現行ページ・2026年12月確認）：三辺と重量はどちらも「◆重量◆」内に「・H約…」「・約Xkg」で出す。
+  // 重量（独立見出し）：通常配送・複数個口の三辺と重量は「◆重量◆」内に「・H約…」「・約Xkg」で出す
+  // （統合前の幸浦版の書式・現行ページ 2026年12月確認。B-5）。JITBOX・直接引取のみは「◆サイズ◆」に出す
   let weightHeadingLine = '';
-  if(IS_SACHIURA_LAYOUT) {
-    if(carrier !== 'JITBOX' && carrier !== '直接引取のみ') {
-      if(normalDimsChk && normalDimsFmt) weightHeadingLine += `・${normalDimsFmt}<BR>\n`;
-      if(weightChk && weightFmt) weightHeadingLine += `・${weightFmt}<BR>\n`;
-    }
-  } else {
-    const weightHeadingApplicable = STORE.weightAsHeading && carrier !== 'JITBOX' && carrier !== '直接引取のみ';
-    weightHeadingLine = (weightHeadingApplicable && weightChk && weightFmt)
-      ? `・★【重量：${weightFmt}】<BR>` : '';
+  if(carrier !== 'JITBOX' && carrier !== '直接引取のみ') {
+    if(normalDimsChk && normalDimsFmt) weightHeadingLine += `・${normalDimsFmt}<BR>\n`;
+    if(weightChk && weightFmt) weightHeadingLine += `・${weightFmt}<BR>\n`;
   }
 
   // サイズ（自社記録用）
   let sizeShort;
-  if(carrier === 'JITBOX' || (carrier === '直接引取のみ' && IS_SACHIURA_LAYOUT)) {
+  if(carrier === 'JITBOX' || carrier === '直接引取のみ') {
     sizeShort = jitboxShort;
-  } else if(carrier === '直接引取のみ') {
-    sizeShort = '直接引取のみ';
   } else {
     sizeShort = (multiChk && multiVal) ? `${carrier}${multiVal}` : `${carrier}${sizeFmt}`;
     if(weightChk && weightFmt) sizeShort = `${weightFmt} ${sizeShort}`;
@@ -2629,171 +2587,9 @@ function generate() {
   const accCatChecked = [...document.querySelectorAll('.acc-cat-chk:checked')].map(c=>c.value);
   if(accCatChecked.length) accLines += `・★${accCatChecked.join('、')}が付属します。<BR>\n`;
   if(accFree) accLines += `・★${accFree}<BR>\n`;
-  // 幸浦の書式は付属品欄が固定文（写真掲載分のみ）を持つため、「写真のもので全て」の行は出さない（メモ用のみ）
-  if(accPhoto && !IS_SACHIURA_LAYOUT) accLines += WORDING.accessoriesAllInPhoto;
+  // 付属品欄は固定文（掲載画像にあるものがすべて）を持つため、「写真のもので全て」の行はHTMLには出さない（メモ用のみ。B-7）
 
-  // 幸浦の書式：HTMLの骨格ごと別の関数で組み立てる（手順4で一本化するまでの仮の分岐）
-  if(IS_SACHIURA_LAYOUT) {
-    yahooHTML = buildYahooHtmlSachiura({ rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines });
-  } else {
-  // 発送セクション
-  let shippingSection = '';
-  if(carrier === 'JITBOX') {
-    shippingSection = WORDING.shippingJitbox;
-  } else if(carrier === '直接引取のみ') {
-    shippingSection = WORDING.shippingPickupOnly;
-  } else if(carrier === '西濃運輸') {
-    shippingSection = WORDING.shippingSeino;
-  } else if(multiChk && multiVal) {
-    shippingSection = WORDING.shippingMulti(carrier, multiVal);
-  } else {
-    shippingSection = WORDING.shippingNormal;
-  }
-
-  // ★ヤフオクHTML生成
-  // 店舗情報ブロック（住所・電話は未設定の場合その行を省略）
-  const storeInfoLines = [];
-  if(STORE.address) storeInfoLines.push(`住所：${STORE.address}`);
-  if(STORE.phone) storeInfoLines.push(`電話：${STORE.phone}`);
-  storeInfoLines.push(`営業時間：${STORE.hours}`);
-  storeInfoLines.push(`定休日：${STORE.closedDay}`);
-  const storeInfoBlock = storeInfoLines.join('<BR>\n    ');
-
-  yahooHTML = `${rankInfo.banner ? WORDING.banner+'\n\n' : ''}<CENTER>
-<BR><TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%><TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>商　品　詳　細</FONT></B></TD></TR></TABLE><BR>
-
-<TABLE BORDER=0 WIDTH=58%>
-</TD></TR><TR><TD ALIGN=left><B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>商品ランク</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-<FONT SIZE=7 COLOR=${rankInfo.color}><B><SPAN STYLE="">【 ${rank} 】</SPAN></B></FONT><BR>
-
-<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>外観</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-${WORDING.appearanceLead}
-${appLines}
-<BR><BR></TD></TR><TR><TD ALIGN=left>
-${!opToggle ? '' : `<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>動作</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-${opLines}
-<BR><BR>`}</TD></TR><TR><TD ALIGN=left>
-<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>サイズ</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-${sizeLines}
-
-<BR><BR></TD></TR><TR><TD ALIGN=left>
-${!weightHeadingLine ? '' : `<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>重量</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-${weightHeadingLine}
-<BR><BR>`}</TD></TR><TR><TD ALIGN=left>
-<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>付属品</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>
-
-${accLines || WORDING.accessoriesAllInPhoto}
-
-<BR><BR></TD></TR><TR><TD ALIGN=left><B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>注意事項</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B>
-<BR><HR WIDTH=100%>
-・${WORDING.cautionStandard[cat]||WORDING.cautionStandard.guitar}
-</TD></TR></TABLE>
-
-<BR><CENTER>
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>店　舗　情　報</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>店舗名</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B>
-    <HR WIDTH=100%>
-    <FONT SIZE=3 COLOR=#000000>${STORE.storeName}</FONT>
-    <BR><FONT SIZE=3>${storeInfoBlock}</FONT><BR>
-  </TD></TR>
-  <TR><TD ALIGN=left>
-    <B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>発送元エリア</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B>
-    <HR WIDTH=100%>
-    <FONT SIZE=3 COLOR=#000000>${STORE.shippingArea}</FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>商　品　ラ　ン　ク　概　要</FONT></B></TD></TR></TABLE>
-<BR><BR>
-${WORDING.rankOverviewTable}
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>お　取　引　の　流　れ</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${WORDING.tradeFlow}
-    </FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>お 支 払 い</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${WORDING.payment}
-    </FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>領 収 書 ・ 適 格 請 求 書 の 発 行 に つ い て</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${WORDING.receipt}
-    </FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>発 送 ・ 配 送 に つ い て</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${shippingSection}
-    </FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#951327>注　意　事　項</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${WORDING.notes}
-    </FONT>
-  </TD></TR>
-</TABLE>
-<BR><BR>
-
-<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=64%>
-  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=#FBE8DA>他　店　舗　情　報</FONT></B></TD></TR></TABLE>
-<BR><BR>
-<TABLE BORDER=0 WIDTH=58%>
-  <TR><TD ALIGN=left>
-    <FONT SIZE=3 COLOR=#000000>
-${WORDING.otherStoresIntro}
-<BR>
-${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new>■${s.name === 'UNISOUND RECORDS' ? '' : 'PLAYMART '}${s.name}</A></B></FONT><BR>`).join('\n<BR>\n')}
-    </FONT>
-  </TD></TR>
-</TABLE>
-
-</CENTER>`;
-  } // 書式の分岐ここまで
+  yahooHTML = buildYahooHtml({ rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines });
 
   // ★自社記録テキスト生成（新フォーマット：復元重視）
   const CAT_LABEL = {guitar:'ギター・ベース',audio:'オーディオ',speaker:'スピーカー',turntable:'ターンテーブル',wind:'管楽器',violin:'バイオリン',shamisen:'三線・三味線',cartridge:'カートリッジ',tube:'真空管',cymbal:'シンバル',other:'その他（ホビー・書籍・雑貨）',keyboard:'鍵盤楽器',drum:'ドラム',effector:'エフェクター',percussion:'その他打楽器',guitaramp:'ギターアンプ',camera:'カメラ'};

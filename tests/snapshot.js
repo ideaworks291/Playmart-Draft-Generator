@@ -12,6 +12,8 @@
 //                                     … 統合版 index.html の各拠点（?store=sachiura 含む）を、
 //                                        統合前の基準出力と照合する
 //   --only=<対象名>                   … 対象を1つに絞る（例：--only=sachiura）
+//   --out=<フォルダ>                  … 保存先を tests/snapshots/ 以外にする（基準出力を上書きせずに、
+//                                        今の出力と基準出力の違いを git diff --no-index で見比べるため）
 //
 // 前提：npm install 済み（jsdom を使う）
 
@@ -20,8 +22,9 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const SNAP_DIR = path.join(__dirname, 'snapshots');
 const args = process.argv.slice(2);
+const OUT = (args.find(a => a.startsWith('--out=')) || '').slice('--out='.length);
+const SNAP_DIR = OUT ? path.resolve(OUT) : path.join(__dirname, 'snapshots');
 const CHECK = args.includes('--check');
 const UNIFIED = args.includes('--unified');
 const ONLY = (args.find(a => a.startsWith('--only=')) || '').slice('--only='.length);
