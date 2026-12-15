@@ -3263,7 +3263,10 @@ function parsePastedMemo() {
   // ※統合前の通常版はカテゴリ名の逆引きに三線・三味線が無く、ギターとして復元されていた（幸浦版で修正済みの内容を取り込み）
   const isShamisenCat = cat === 'shamisen';
   if(isShamisenCat) {
-    shamisenType = (data['カテゴリ']||'').includes('三線') ? 'sanshin' : 'shamisen';
+    // 括弧の中だけで判定する。カテゴリ名「三線・三味線」自体に「三線」が含まれるため、
+    // 名前全体で探すと三味線のメモまで三線として戻ってしまう（2026-12-16 往復テストで発見）。括弧なしの古いメモは三味線（既定）
+    const typeMatch = (data['カテゴリ']||'').match(/（(三線|三味線)）$/);
+    shamisenType = (typeMatch && typeMatch[1] === '三線') ? 'sanshin' : 'shamisen';
     const shamisenTypeRadio = document.querySelector(`input[name="shamisen-type"][value="${shamisenType}"]`);
     if(shamisenTypeRadio) shamisenTypeRadio.checked = true;
     document.querySelectorAll('#shamisen-type-group .carrier-label').forEach(l => {

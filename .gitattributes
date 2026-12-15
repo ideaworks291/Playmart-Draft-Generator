@@ -2,3 +2,5 @@
 # これがないと、別のPC（自宅PCなど）で取得したときに改行がCRLFに変わり、
 # 中身は同じなのに照合が全件「不一致」になってしまう。
 tests/snapshots/** text eol=lf
+# 統合前のメモ（貼付互換テストの入力）も同じ理由でLFに固定する
+tests/fixtures/** text eol=lf
