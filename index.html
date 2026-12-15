@@ -867,12 +867,19 @@ const CONDITION_ALIASES = {
   '新品': '未使用',
 };
 
+// 既定で選ぶ状態。ページを開いた直後・ランク切替・リセット後のどれでも同じにする（2026-12-16 決定）。
+// 統合前の幸浦版は開いた直後だけ選択肢の先頭（Cランクなら「目立った傷や汚れなし」）になり、
+// リセット後と食い違ってCSVの「商品の状態」列が操作の順番で変わってしまっていたため
+const CONDITION_DEFAULT = 'やや傷や汚れあり';
+
 function buildConditionOptions() {
   const wrap = document.getElementById('condition-group');
   if(!wrap) return;
   const opts = CONDITION_OPTIONS_BY_RANK[currentRank] || CONDITION_OPTIONS_DEFAULT;
   const prevChecked = wrap.querySelector('input:checked')?.value;
-  wrap.innerHTML = opts.map((t,i)=>`<label><input type="radio" name="condition" value="${escAttr(t)}"${(prevChecked===t)||(!opts.includes(prevChecked)&&i===0)?' checked':''}> ${t}</label>`).join('');
+  // 選んでいた状態が新しいランクにもあればそのまま。無ければ既定（既定が選択肢に無いランク＝S・旧Aは先頭の「未使用」）
+  const selected = opts.includes(prevChecked) ? prevChecked : (opts.includes(CONDITION_DEFAULT) ? CONDITION_DEFAULT : opts[0]);
+  wrap.innerHTML = opts.map(t=>`<label><input type="radio" name="condition" value="${escAttr(t)}"${t===selected?' checked':''}> ${t}</label>`).join('');
 }
 
 // ギター：エレキ／アコースティックで共通・専用の項目を分ける
@@ -2945,7 +2952,7 @@ function resetAll() {
   document.getElementById('rank-note').textContent = RANK_INFO[DEFAULT_RANK].note;
 
   buildConditionOptions(); // 既定ランクの選択肢に作り直す（前の商品のランクの選択肢を残さない）
-  const defaultCond = document.querySelector('input[name=condition][value="やや傷や汚れあり"]');
+  const defaultCond = document.querySelector(`input[name=condition][value="${CONDITION_DEFAULT}"]`);
   if(defaultCond) defaultCond.checked = true;
 
   document.getElementById('cymbal-diameter-input').value = '';
