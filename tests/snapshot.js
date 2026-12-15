@@ -45,8 +45,10 @@ const TARGETS = {
     carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ', '西濃運輸'],
     ranks: ['A', 'B', 'C', 'D', 'G', 'J'],
   },
+  // 幸浦：手順3までは統合前の幸浦版（legacy/sachiura_oldtpl.html）から基準出力を作っていた。
+  // 手順4で出力を意図して変えた（2026-12-16 アキヒロ確認）ため、以後は統合版の出力を基準にする
   'sachiura': {
-    file: 'legacy/sachiura_oldtpl.html', query: '',
+    file: 'index.html', query: '?store=sachiura',
     unified: { file: 'index.html', query: '?store=sachiura' },
     normalCarrier: 'ヤマト運輸',
     // 佐川急便は幸浦では画面に出していない（2026-12-11〜）ため対象外
@@ -54,7 +56,7 @@ const TARGETS = {
     ranks: ['A', 'B', 'C', 'D', 'G', 'J'],
   },
   'sachiura-newrank': {
-    file: 'legacy/sachiura_oldtpl.html', query: '?ranks=new',
+    file: 'index.html', query: '?store=sachiura&ranks=new',
     unified: { file: 'index.html', query: '?store=sachiura&ranks=new' },
     normalCarrier: 'ヤマト運輸',
     carriers: ['ヤマト運輸'],
