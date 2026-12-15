@@ -1,0 +1,2 @@
+# npm install で入るテスト用の部品（jsdom など）。PCごとに npm install で作り直すのでリポジトリには入れない
+node_modules/
