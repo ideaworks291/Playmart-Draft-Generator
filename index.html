@@ -37,12 +37,16 @@ header span{font-size:11px;opacity:.7;margin-left:auto}
 .btn-rare{padding:4px 10px;font-size:12px;border:1px dashed #ccc;border-radius:6px;background:#fff;color:#888;cursor:pointer;font-family:inherit;transition:all .15s}
 .btn-rare:hover{background:#f5f4f0}
 .btn-rare.active{background:#555;color:#fff;border-color:#555;border-style:solid}
-.rank-C.active{background:#808000;border-color:#808000}
-.rank-D.active{background:#DAA520;border-color:#DAA520}
 .rank-G.active{background:#B1063A;border-color:#B1063A}
 .rank-J.active{background:#800080;border-color:#800080}
-.rank-A.active{background:#D4908A;border-color:#D4908A}
-.rank-B.active{background:#3CB371;border-color:#3CB371}
+/* ランク体系ごとの色（body に sch-legacy / sch-new が付く。同じ文字でも体系で意味と色が違うため） */
+.sch-legacy .rank-A.active{background:#D4908A;border-color:#D4908A}
+.sch-legacy .rank-B.active{background:#3CB371;border-color:#3CB371}
+.sch-legacy .rank-C.active{background:#808000;border-color:#808000}
+.sch-legacy .rank-D.active{background:#DAA520;border-color:#DAA520}
+.sch-new .rank-S.active{background:#D4908A;border-color:#D4908A}
+.sch-new .rank-A.active{background:#808000;border-color:#808000}
+.sch-new .rank-B.active{background:#DAA520;border-color:#DAA520}
 .divider{width:1px;background:#eee;margin:0 4px}
 .lbl{font-size:12px;color:#666;margin-bottom:5px;display:block}
 .chk-group{display:flex;flex-direction:column;gap:5px}
@@ -61,6 +65,18 @@ select:focus{outline:none;border-color:#951327}
 .copy-btn{flex:1;padding:9px;border:none;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .2s}
 .btn-yahoo{background:#951327;color:#fff}
 .btn-yahoo:hover{background:#7a0f21}
+.btn-preview{flex:0 0 auto;background:#fff;color:#951327;border:1.5px solid #951327;padding:9px 16px}
+.btn-preview:hover{background:#fbe8da}
+#preview-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+#preview-modal.hidden{display:none}
+#preview-modal .pv-box{background:#fff;border-radius:10px;width:min(1060px,96vw);height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+#preview-modal .pv-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#951327;color:#fff;font-size:13px}
+#preview-modal .pv-bar .pv-title{flex:1;font-weight:600}
+#preview-modal .pv-bar button{border:1px solid #fff;background:transparent;color:#fff;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+#preview-modal .pv-bar button.active{background:#fff;color:#951327}
+#preview-modal .pv-body{flex:1;overflow:auto;background:#e9e9e9;display:flex;justify-content:center}
+#preview-modal iframe{border:0;background:#fff;height:100%;width:980px;max-width:100%}
+#preview-modal.pv-mobile iframe{width:375px;max-width:100%}
 .btn-internal{background:#333;color:#fff}
 .btn-internal:hover{background:#111}
 .btn-ok{background:#3CB371;color:#fff}
@@ -203,38 +219,19 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <div class="card">
   <div class="card-title">ランク</div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-    <div class="btn-group" id="rank-main">
-      <button class="btn rank-C active" data-v="C" onclick="selRank(this)">C</button>
-      <button class="btn rank-D" data-v="D" onclick="selRank(this)">D</button>
-      <button class="btn rank-G" data-v="G" onclick="selRank(this)">G</button>
-      <button class="btn rank-J" data-v="J" onclick="selRank(this)">J</button>
-    </div>
+    <!-- ランクボタンはランク体系（RANK_SCHEMES）から buildRankButtons() で作る -->
+    <div class="btn-group" id="rank-main"></div>
     <div class="divider" style="height:28px"></div>
-    <div class="btn-group">
-      <button class="btn-rare rank-A" data-v="A" onclick="selRank(this)">A</button>
-      <button class="btn-rare rank-B" data-v="B" onclick="selRank(this)">B</button>
-    </div>
+    <div class="btn-group" id="rank-rare"></div>
   </div>
-  <div class="rank-note" id="rank-note">並品 — 通常使用に問題なし。初期保証あり。</div>
+  <div class="rank-note" id="rank-note"></div>
 </div>
 
 <!-- 状態 -->
 <div class="card" id="condition-card">
-  <div class="card-title">状態（ヤフオク側）</div>
-  <div class="radio-group">
-    <label><input type="radio" name="condition" value="ややキズ" checked> ややキズ</label>
-    <label><input type="radio" name="condition" value="キズ"> キズ</label>
-    <label><input type="radio" name="condition" value="状態悪い"> 状態悪い</label>
-  </div>
-  <div style="margin-top:8px">
-    <button type="button" id="condition-rare-toggle" onclick="toggleConditionRare()" style="font-size:11px;color:#888;background:none;border:none;cursor:pointer;text-decoration:underline;padding:0">その他の状態（新品・未使用など）を表示</button>
-    <div class="radio-group hidden" id="condition-rare-group" style="margin-top:6px">
-      <label><input type="radio" name="condition" value="新品"> 新品</label>
-      <label><input type="radio" name="condition" value="未使用"> 未使用</label>
-      <label><input type="radio" name="condition" value="未使用に近い"> 未使用に近い</label>
-      <label><input type="radio" name="condition" value="目立った傷や汚れなし"> 目立った傷や汚れなし</label>
-    </div>
-  </div>
+  <div class="card-title">状態（自社記録用）</div>
+  <!-- 選択肢はランクごとに違うため buildConditionOptions() で作る（ヤフオク標準の言葉に統一） -->
+  <div class="radio-group" id="condition-group"></div>
 </div>
 
 <!-- 外観 -->
@@ -366,13 +363,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   </div>
 
   <div class="sub-title">配送方法</div>
+  <!-- 配送方法は全拠点分を並べておき、拠点で使わないもの（STORE.carriers にないもの）は読込時に隠す。
+       既定の選択も拠点ごと（STORE.defaultCarrier）に読込時に設定する -->
   <div class="radio-group" id="carrier-group">
     <label class="carrier-label yupack selected"><input type="radio" name="carrier" value="ゆうパック" checked onchange="onCarrierChange();updateCarrierColor()"> ゆうパック</label>
     <label class="carrier-label sagawa"><input type="radio" name="carrier" value="佐川急便" onchange="onCarrierChange();updateCarrierColor()"> 佐川急便</label>
     <label class="carrier-label yamato"><input type="radio" name="carrier" value="ヤマト運輸" onchange="onCarrierChange();updateCarrierColor()"> ヤマト運輸</label>
     <label class="carrier-label"><input type="radio" name="carrier" value="JITBOX" onchange="onCarrierChange();updateCarrierColor()"> JITBOX・直接引取</label>
     <label class="carrier-label"><input type="radio" name="carrier" value="直接引取のみ" onchange="onCarrierChange();updateCarrierColor()"> 直接引取のみ</label>
-    <label id="seino-carrier-label" class="carrier-label hidden"><input type="radio" name="carrier" value="西濃運輸" onchange="onCarrierChange();updateCarrierColor()"> 西濃運輸</label>
+    <label id="seino-carrier-label" class="carrier-label"><input type="radio" name="carrier" value="西濃運輸" onchange="onCarrierChange();updateCarrierColor()"> 西濃運輸</label>
   </div>
 
   <div style="margin-top:10px">
@@ -429,9 +428,11 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 
   <div id="size-jitbox-area" class="sub-section hidden">
     <div style="font-size:13px;color:#555;margin-bottom:8px">サイズを入力してください（数字のみ・単位mm自動付与）</div>
-    <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px;margin-bottom:10px">
-      <input type="checkbox" id="jitbox-double-chk" onchange="toggleJitboxDouble()"> 2台に分けて梱包する（大型スピーカー等）
-    </label>
+    <div id="jitbox-double-option">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px;margin-bottom:10px">
+        <input type="checkbox" id="jitbox-double-chk" onchange="toggleJitboxDouble()"> 2台に分けて梱包する（大型スピーカー等）
+      </label>
+    </div>
     <div id="jitbox-box1-label" class="hidden" style="font-size:12px;color:#888;margin-bottom:4px">JITBOX①</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:4px">
@@ -472,7 +473,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <input type="text" id="jitbox2-weight-input" placeholder="例：85" class="hidden" style="margin-top:4px">
       </div>
     </div>
-    <div style="font-size:11px;color:#888;margin-top:6px">直接引取または法人様限定JITBOX用の発送文言が自動出力されます。</div>
+    <div style="font-size:11px;color:#888;margin-top:6px">選択中の配送方法（JITBOX／直接引取のみ）に応じたサイズ表記が自動出力されます。</div>
   </div>
 </div>
 
@@ -480,7 +481,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <div class="card">
   <div class="card-title">付属品</div>
   <div class="chk-group">
-    <label><input type="checkbox" id="acc-photo" checked> 写真のもので全てになります。</label>
+    <label><input type="checkbox" id="acc-photo" checked> 写真のもので全てになります。<span id="acc-photo-note"></span></label>
   </div>
   <!-- カテゴリ別の付属品チェック（現在は三線・三味線のみ）。ACC_OPTS_BY_CATから自動生成される -->
   <div id="acc-cat-chks" class="chk-group hidden" style="margin-top:8px"></div>
@@ -498,6 +499,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div class="sub-title" style="margin-bottom:6px">① ヤフオク用HTML</div>
     <div class="output-area" id="out-yahoo">← 下の「生成」ボタンを押してください</div>
     <div class="action-row">
+      <button id="btn-preview" class="copy-btn btn-preview" onclick="openPreview()">👁 プレビュー</button>
       <button id="btn-yahoo" class="copy-btn btn-yahoo" onclick="copyYahoo()">生成 ＆ コピー（ヤフオク HTML）</button>
     </div>
   </div>
@@ -564,6 +566,19 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </div>
 </div><!-- /container (confirmed-list) -->
 
+<!-- ヤフオクHTMLのプレビュー（外部通信なし・iframeのsrcdocで表示） -->
+<div id="preview-modal" class="hidden" onclick="if(event.target===this)closePreview()">
+  <div class="pv-box" role="dialog" aria-label="ヤフオクHTMLのプレビュー">
+    <div class="pv-bar">
+      <span class="pv-title">プレビュー（ヤフオク実ページの表示条件を再現）</span>
+      <button type="button" id="pv-btn-pc" class="active" onclick="setPreviewWidth('pc')">PC</button>
+      <button type="button" id="pv-btn-sp" onclick="setPreviewWidth('sp')">スマホ</button>
+      <button type="button" onclick="closePreview()">✕ 閉じる</button>
+    </div>
+    <div class="pv-body"><iframe id="preview-frame" sandbox="allow-popups" title="ヤフオクHTMLのプレビュー"></iframe></div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/encoding-japanese@2.2.0/encoding.min.js"></script>
 
 <script>
@@ -601,6 +616,12 @@ const STORES = {
     showOnLandingPage: true, // トップページ（パラメータなし時）のタイルに表示するか
     shortName: '石川小松店', // トップページのタイルに表示する短い店舗名
     showStringHeightField: true, // ギターカテゴリで「弦高」入力欄を表示するか
+    carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ'], // 画面に出す配送方法
+    defaultCarrier: 'ゆうパック', // 読込時・リセット時に選ぶ配送方法
+    defaultMode: 'check',         // 読込時のモード（check＝①動作確認／draft-input＝②下書き）
+    outputLayout: 'standard',     // ヤフオクHTMLの骨格（手順3の間だけの仮の切替。手順4で幸浦版ベースに一本化する）
+    hasConveniPayment: true,      // お支払い・領収書の欄に「コンビニ決済」を載せるか
+    questionPolicy: 'decline',    // 注意事項の最後：decline＝質問には個別対応しない／accept＝質問欄で受け付ける（B-13）
     // CSV「配送グループ」列用の対応表（ストアクリエイターProの配送グループ設定と対応）。
     // 店舗ごとに使う配送業者・グループ番号が異なるため、店舗単位で持たせている。
     // 未定義のキャリア（例：石川小松店では使っていない西濃運輸）は resolveShippingGroup()
@@ -626,11 +647,42 @@ const STORES = {
     freqCityText: '大阪府門真市',
     freqHz: '60', // 電源周波数（注意事項の「電源周波数：○○Hzエリア」に差し込む）
     contactEmail: 'hoshino@unisound.co.jp', // 担当者確認済み
-    hasSeino: true, // 西濃運輸は大阪門真店限定の配送方法
     weightAsHeading: true, // 重量を「◆サイズ◆」内でなく独立した「◆重量◆」見出しで出力する（JITBOXの重量表記は対象外）
     showOnLandingPage: true, // トップページ（パラメータなし時）のタイルに表示するか
     shortName: '大阪門真店', // トップページのタイルに表示する短い店舗名
     showStringHeightField: true, // ギターカテゴリで「弦高」入力欄を表示するか（大阪門真店の実テンプレートに存在する項目）
+    // 西濃運輸は大阪門真店限定の配送方法（営業所止め・法人リフト会社のみ配送可）
+    carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ', '西濃運輸'],
+    defaultCarrier: 'ゆうパック',
+    defaultMode: 'check',
+    outputLayout: 'standard',
+    hasConveniPayment: true,
+    questionPolicy: 'decline',
+  },
+  // 横浜幸浦（シート上「横浜幸浦ESR」＝出力上「PLAYMART 横浜倉庫」＝画面表示「ESR幸浦用」）。
+  // 2026-12 までは legacy/sachiura_oldtpl.html（独立コピー）で運用していたものを1拠点として取り込んだ。
+  sachiura: {
+    storeName: 'PLAYMART 横浜倉庫', // 2026年8月時点の実テンプレートより（旧「幸浦」から表記変更）
+    shortName: 'ESR幸浦用',          // 画面右上・トップページのタイルの表示（2026-12-11 変更）。出力HTMLの店舗名とは別
+    address: '', phone: '', hours: '', closedDay: '', // 幸浦の出力には店舗の住所・電話・営業時間・定休日を載せていない
+    shippingArea: '神奈川県',
+    shippingCity: '横浜市', // CSV「商品発送元の市区町村」列用（未確認：幸浦はCSV出力を使っていなかったため実値の確認が要る）
+    freqCityText: '神奈川県横浜市',
+    freqHz: '50', // 関東エリアのため50Hz
+    contactEmail: 'playmart045@gmail.com', // 実テンプレートより確認
+    showOnLandingPage: true,
+    showStringHeightField: true, // 弦高欄を使用する（通常版と同仕様）
+    // 佐川急便は2026-12-11から使っていない（戻すときはここに '佐川急便' を足す）
+    carriers: ['ヤマト運輸', 'JITBOX', '直接引取のみ'],
+    defaultCarrier: 'ヤマト運輸',
+    defaultMode: 'draft-input', // 2026-12-11 から②ヤフオク下書き（入力から）で開く
+    outputLayout: 'sachiura',
+    hasConveniPayment: false,   // 決定事項：確認中のため当面は現状維持（なし）
+    questionPolicy: 'accept',
+    // 直接引取の案内（幸浦の実テンプレートより）
+    pickupLocationText: '横浜市金沢区',
+    pickupHoursText: '土・日・月曜は終日対応不可となります。その他曜日の対応可能時間は11:00～13:00・14:00～18:00となります。',
+    // shippingGroupMap は未設定（ストアクリエイターProの配送グループ番号が未確認）→ CSVの配送グループ列は空欄になる
   },
 };
 // weightAsHeadingを明示していない店舗は既定でfalse（従来通りサイズ欄内に重量を表示）
@@ -655,8 +707,18 @@ const RESOLVED_STORE_KEY = getStoreKeyFromURL();
 // 内部的には石川小松店の設定を使うが、画面にはトップページを出して操作させない。
 const CURRENT_STORE_KEY = RESOLVED_STORE_KEY || 'ishikawa';
 const STORE = STORES[CURRENT_STORE_KEY];
-if(STORE.hasSeino) document.getElementById('seino-carrier-label').classList.remove('hidden');
 document.getElementById('header-store-name').textContent = STORE.shortName || STORE.storeName;
+
+// 配送方法：拠点で使わないものは隠し、既定の配送方法を選んでおく。
+// 隠すだけで要素は残す（貼付復元・リセットなど他の処理が value で探すため）。
+// 他拠点専用の配送方法が選ばれたまま生成されないよう、既定の選択は必ずこの拠点の一覧から選ぶ。
+const IS_SACHIURA_LAYOUT = STORE.outputLayout === 'sachiura';
+document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
+  r.closest('label').classList.toggle('hidden', !STORE.carriers.includes(r.value));
+  r.checked = (r.value === STORE.defaultCarrier);
+});
+{ const note = document.getElementById('acc-photo-note');
+  if(note && IS_SACHIURA_LAYOUT) note.textContent = '（自社記録メモ用。ヤフオクHTMLの付属品欄は固定文言のため変化しません）'; }
 
 // ===== トップページ（店舗が確定できない場合に店舗選択タイルを表示） =====
 (function initLandingPage() {
@@ -690,14 +752,108 @@ document.getElementById('header-store-name').textContent = STORE.shortName || ST
   overlay.style.display = 'flex';
 })();
 
-const RANK_INFO = {
-  A:{color:'#D4908A',label:'新品/新同品',note:'新品/新同品 — 初期保証あり。',banner:true},
-  B:{color:'#3CB371',label:'良品',note:'良品 — 初期保証あり。',banner:true},
-  C:{color:'#808000',label:'並品',note:'並品 — 通常使用に問題なし。初期保証あり。',banner:true},
-  D:{color:'#DAA520',label:'難あり品',note:'難あり品 — 通常使用に問題なし。初期保証あり。',banner:true},
-  G:{color:'#B1063A',label:'現状渡し品',note:'現状渡し品 — 保証対象外。初期保証バナーなし。',banner:false},
-  J:{color:'#800080',label:'ジャンク品',note:'ジャンク品 — 保証対象外。初期保証バナーなし。',banner:false},
+// ===== ランク体系（全拠点共通） =====
+// legacy：現行のヤフオクページで使われている体系（A新品/新同品・B良品・C並品・D難あり品・J・G）。既定。
+// new   ：2026年8月改定の新体系（S/A/B/G/J。旧C→A、旧D→B、旧A・B→S）。本社推奨だが現場がまだ追いついていない。
+// 切替：下の RANK_SCHEME_DEFAULT を 'new' にするか、URLに ?ranks=new を付ける（試用・テスト用）。
+//   ・メモ（自社記録）はランクの文字だけを持つため、体系をまたいだ貼付復元はしない（A/B/Cの意味が変わる）。
+//     体系にない文字のメモを貼ると、既定ランクに戻して警告を出す。
+// ※統合前の通常版は legacy 相当を直書きしていた（Aの色だけ #D4908A。決定事項によりランク概要表と同じ #F79285 に統一）。
+const RANK_SCHEME_DEFAULT = 'legacy';
+const RANK_SCHEME = (new URLSearchParams(location.search).get('ranks') === 'new') ? 'new'
+                  : (new URLSearchParams(location.search).get('ranks') === 'legacy') ? 'legacy' : RANK_SCHEME_DEFAULT;
+document.body.classList.add('sch-' + RANK_SCHEME);
+{ const vb = document.getElementById('app-version-badge'); if(vb && RANK_SCHEME === 'new') vb.textContent += '-newrank'; }
+
+const RANK_SCHEMES = {
+  legacy: {
+    normal: ['C','D','G','J'],      // 通常ボタン枠
+    rare: ['A','B'],                // レアボタン枠（出品頻度が低い）
+    defaultRank: 'C',
+    overviewOrder: ['A','B','C','D','J','G'], // 現行ページの商品ランク概要の並び
+    autoCheckFirst: ['C','D'],      // 動作欄の1番目を既定チェックにするランク
+    info: {
+      // lineNote：「★商品ランク」直下の短い説明（現行ページの表記）。note：商品ランク概要の表の説明（現行ページの表記）
+      A:{color:'#F79285',label:'新品/新同品',note:'未使用：未開封または購入から期間が経っておらず一度も使用していない。',banner:true},
+      B:{color:'#3CB371',label:'良品',appLead:'多少のキズ、汚れ等は御座いますが、おおむね良好な外観です。',lineNote:'わずかなキズ等、若干の使用感・経年感はあるが、全体的に良好な印象',note:'わずかなキズ等、若干の使用感・経年感はあるが、全体的に良好な印象を受ける商品。',banner:true},
+      C:{color:'#808000',label:'並品',lineNote:'使用感・経年感や、軽度な破損・欠損等はあるが、通常使用に問題ない',note:'使用感・経年感や、軽度な破損・欠損等は見受けられるが、通常使用において問題のない商品。',banner:true},
+      D:{color:'#DAA520',label:'難あり品',lineNote:'大きなキズや汚れ、破損・欠損等はあるが、通常使用に問題ない',note:'大きなキズや汚れ、破損・欠損等はあるが、通常使用に問題ない商品。',banner:true},
+      J:{color:'#800080',label:'ジャンク品',note:'故障や破損、欠品等、様々な理由にて通常使用できない商品。',banner:false},
+      G:{color:'#B1063A',label:'現状渡し品',note:'動作確認を行っていない等、目視など簡易的な検査のみ、正常な動作のお約束ができない商品。',banner:false},
+    },
+    // 状態（自社記録用）：旧A（未使用系）／旧B・旧C（キズ汚れの少ない側）／旧D は新体系の選択肢を引き継ぐ
+    conditions: {
+      A: ['未使用', '未使用に近い'],
+      B: ['目立った傷や汚れなし', 'やや傷や汚れあり'],
+      C: ['目立った傷や汚れなし', 'やや傷や汚れあり'],
+      G: ['目立った傷や汚れなし', 'やや傷や汚れあり', '傷や汚れあり', '全体的に状態が悪い'],
+      J: ['目立った傷や汚れなし', 'やや傷や汚れあり', '傷や汚れあり', '全体的に状態が悪い'],
+    },
+  },
+  new: {
+    normal: ['A','B','G','J'],
+    rare: ['S'],
+    defaultRank: 'A',
+    overviewOrder: ['S','A','B','C','G','J'], // Cは商品ランク概要にのみ出る表示専用ランク
+    autoCheckFirst: ['A','B'],
+    info: {
+  // ランク改定（2026年8月）：
+  //   新S = 旧A（未使用）＋旧B（良品）を統合した最上位ランク
+  //   新A = 旧C（並品）　　新B = 旧D（難あり品）　　旧C・旧Dの文字は廃止
+  //   G・Jは変更なし
+  S:{color:'#F79285',label:'新品/新同品/良品',note:'未開封または購入から期間が経っておらず一度も使用していない、またはわずかなキズ等、若干の使用感・経年感はあるが、全体的に良好な印象を受ける商品。',banner:true},
+  A:{color:'#808000',label:'並品',note:'使用感・経年感や、軽度な破損・欠損等はあるが、通常使用に問題ない',banner:true},
+  B:{color:'#DAA520',label:'難あり品',note:'大きなキズや汚れ、破損・欠損等はあるが、通常使用に問題ない',banner:true},
+  // C：出力（商品ランク概要）にのみ表示する説明専用ランク。入力側（ランクボタン・状態選択肢等）には一切使用しない。
+  C:{color:'#C97C3D',label:'外観難あり品',note:'その他、大きな破損等により外観に問題のある商品。',banner:true},
+  J:{color:'#800080',label:'ジャンク品',note:'故障や破損、欠品等、様々な理由にて通常使用できない商品。',banner:false},
+  G:{color:'#B1063A',label:'現状渡し品',note:'動作確認を行っていない等、目視など簡易的な検査のみ、正常な動作のお約束ができない商品。',banner:false},
+    },
+    conditions: {
+      S: ['未使用', '未使用に近い'],
+      A: ['目立った傷や汚れなし', 'やや傷や汚れあり'],
+      G: ['目立った傷や汚れなし', 'やや傷や汚れあり', '傷や汚れあり', '全体的に状態が悪い'],
+      J: ['目立った傷や汚れなし', 'やや傷や汚れあり', '傷や汚れあり', '全体的に状態が悪い'],
+    },
+  },
 };
+const RANK_CFG = RANK_SCHEMES[RANK_SCHEME];
+const RANK_INFO = RANK_CFG.info;
+const DEFAULT_RANK = RANK_CFG.defaultRank;
+
+// ランクボタンを体系に合わせて生成
+function buildRankButtons() {
+  const mk = (r, cls) => `<button class="${cls} rank-${r}${r === DEFAULT_RANK ? ' active' : ''}" data-v="${r}" onclick="selRank(this)">${r}</button>`;
+  document.getElementById('rank-main').innerHTML = RANK_CFG.normal.map(r => mk(r, 'btn')).join('\n');
+  document.getElementById('rank-rare').innerHTML = RANK_CFG.rare.map(r => mk(r, 'btn-rare')).join('\n');
+  document.getElementById('rank-note').textContent = RANK_INFO[DEFAULT_RANK].note;
+}
+buildRankButtons();
+
+// 状態（自社記録用）：ランクによって選択肢が異なる。文言はヤフオク!ストアクリエイターの
+// 商品状態の標準語彙（未使用／未使用に近い／目立った傷や汚れなし／やや傷や汚れあり／
+// 傷や汚れあり／全体的に状態が悪い）に統一している（2026-12-15 決定：全拠点この方式に統一）。
+// S・旧A：未使用品のみ扱うため「未使用／未使用に近い」の2択。
+// 旧B・旧C・新A：「目立った傷や汚れなし」を追加し、「全体的に状態が悪い」は並品の範囲を超えるため除外。
+// G・J：動作は保証できなくても外観は良い個体もあるため「目立った傷や汚れなし」を追加。
+// 指定のないランク（旧D・新B）は既定の3択のまま。
+const CONDITION_OPTIONS_BY_RANK = RANK_CFG.conditions; // ランク体系ごとに定義（RANK_SCHEMES参照）
+const CONDITION_OPTIONS_DEFAULT = ['やや傷や汚れあり', '傷や汚れあり', '全体的に状態が悪い'];
+// 統合前の通常版のメモに入っている旧い言葉 → 今の言葉。貼付復元のときだけ使う（旧メモを読めなくしないため）
+const CONDITION_ALIASES = {
+  'ややキズ': 'やや傷や汚れあり',
+  'キズ': '傷や汚れあり',
+  '状態悪い': '全体的に状態が悪い',
+  '新品': '未使用',
+};
+
+function buildConditionOptions() {
+  const wrap = document.getElementById('condition-group');
+  if(!wrap) return;
+  const opts = CONDITION_OPTIONS_BY_RANK[currentRank] || CONDITION_OPTIONS_DEFAULT;
+  const prevChecked = wrap.querySelector('input:checked')?.value;
+  wrap.innerHTML = opts.map((t,i)=>`<label><input type="radio" name="condition" value="${escAttr(t)}"${(prevChecked===t)||(!opts.includes(prevChecked)&&i===0)?' checked':''}> ${t}</label>`).join('');
+}
 
 // ギター：エレキ／アコースティックで共通・専用の項目を分ける
 const APP_OPTS_GUITAR_COMMON = ['削れキズ','剥がれキズ','擦りキズ','線キズ','汚れの固着','変色','サビ','打痕','へこみ','ベタつき','シールまたはテープの貼付け','シールまたはテープの貼付け痕','色褪せ','塗装クラック','ヒビ','__sep__','バインディングに浮きまたは剥がれがあります。','ネックに順反りがあります。','ネックに逆反りがあります。','フレットに摩耗または減りがあります。','フレットに浮きがあります。','ナットに欠けまたは割れがあります。','ペグに固着または欠損があります。','ストラップピンに欠損または緩みがあります。','ピックガードに浮きまたは反りがあります。','弦が欠品しています。'];
@@ -781,8 +937,9 @@ const OP_OPTS = {
 // 言い回しを変えるときはここだけを直せばよい。統合後は全拠点がこの1か所を共有する。
 // ※複数行の文言は、2行目以降を行頭から書くこと（字下げすると出力に空白が入ってしまう）。
 const WORDING = {
-  // 商品詳細の「◆注意事項◆」に入るカテゴリ別の注意。該当カテゴリがない場合は guitar を使う
-  caution: {
+  // 商品詳細の「◆注意事項◆」に入るカテゴリ別の注意（統合前の通常版の書式。撮影機材の注意を各カテゴリに含む）。
+  // 該当カテゴリがない場合は guitar を使う。手順4で caution（幸浦版ベース）に一本化して削除する予定
+  cautionStandard: {
   guitar:'ギターやベースに関しましては、「トラスロッドに触ってほしくない」というお声を多くいただきましたので、特記がない限り、ロッドの引きしろ確認はいたしておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
   audio:`オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
   speaker:'スピーカーの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・台車等は撮影用機材となりますので付属品には含まれません。',
@@ -806,8 +963,8 @@ const WORDING = {
   banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
 <CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></B></TD></TR></TABLE></CENTER></TABLE>`,
 
-  // 「発送・配送について」：通常配送（ゆうパック・佐川急便・ヤマト運輸）。初期動作保証の文を含む
-  shippingNormal: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
+  // 「発送・配送について」：通常配送（ゆうパック・佐川急便・ヤマト運輸）の本文。この後に初期動作保証（warranty）が続く
+  shippingNormalBody: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
 ・発送は当店指定の運送会社の元払いのみでの発送となります。<BR>
 ※他の運送会社、送料代引き等は対応を致しかねます。<BR>
 ・配送業者はご指定いただけません。<BR>
@@ -815,19 +972,10 @@ const WORDING = {
 ・商品によっては、到着日時指定の対応ができない場合がございます。<BR>
 ・商品の同梱には対応いたしかねます。まとめて購入をご利用いただく場合であっても商品ごとの送料を頂戴いたします。<BR>
 ・入金確認後に出荷手配を致します。<BR>
-（<B><FONT COLOR=#FBC46C>原則入金確認後3営業日以内に発送</FONT></B>いたしますが、大型や重量のある製品はお時間をいただく場合もございます。）<BR>
-<BR>
-初期動作保証について<BR>
-・商品受け取りから<B><FONT COLOR=#FBC46C>7日以内</FONT></B>にご連絡ください。<BR>
-・商品ページに記載もしくは画像に掲載されていない破損・不具合等の問題があった場合は、ご返品後に返金にて対応いたします。<BR>
-<B><FONT COLOR=#FBC46C>★ジャンク品、現状渡し品は保証の対象外となります。</FONT></B><BR>
-・ご連絡方法は、メール・連絡掲示板・お電話にてお願い致します。<BR>
-・事前承諾のなく商品をご返送いただいた場合、対応を致しかねる場合がございます。<BR>
-・本体をメインとした出品となりますので、本体の使用に影響のない付属品等の破損・不具合等につきましてはご容赦ください。<BR>
-・当方へのお支払い総額を超過する金額の返金や、その他補償には対応いたしかねます。`,
+（<B><FONT COLOR=#FBC46C>原則入金確認後3営業日以内に発送</FONT></B>いたしますが、大型や重量のある製品はお時間をいただく場合もございます。）`,
 
-  // 「発送・配送について」：西濃運輸（大阪門真店限定。営業所止め・法人リフト会社のみ配送可、個人宅配送不可の特記あり）
-  shippingSeino: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
+  // 「発送・配送について」：西濃運輸の本文（大阪門真店限定。営業所止め・法人リフト会社のみ配送可、個人宅配送不可の特記あり）
+  shippingSeinoBody: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
 ・発送は当店指定の運送会社の元払いのみでの発送となります。<BR>
 ※他の運送会社、送料代引き等は対応を致しかねます。<BR>
 ・配送業者はご指定いただけません。<BR>
@@ -837,16 +985,7 @@ const WORDING = {
 ・商品によっては、到着日時指定の対応ができない場合がございます。<BR>
 ・商品の同梱には対応いたしかねます。まとめて購入をご利用いただく場合であっても商品ごとの送料を頂戴いたします。<BR>
 ・入金確認後に出荷手配を致します。<BR>
-（<B><FONT COLOR=#FBC46C>原則入金確認後3営業日以内に発送</FONT></B>いたしますが、大型や重量のある製品はお時間をいただく場合もございます。）<BR>
-<BR>
-初期動作保証について<BR>
-・商品受け取りから<B><FONT COLOR=#FBC46C>7日以内</FONT></B>にご連絡ください。<BR>
-・商品ページに記載もしくは画像に掲載されていない破損・不具合等の問題があった場合は、ご返品後に返金にて対応いたします。<BR>
-<B><FONT COLOR=#FBC46C>★ジャンク品、現状渡し品は保証の対象外となります。</FONT></B><BR>
-・ご連絡方法は、メール・連絡掲示板・お電話にてお願い致します。<BR>
-・事前承諾のなく商品をご返送いただいた場合、対応を致しかねる場合がございます。<BR>
-・本体をメインとした出品となりますので、本体の使用に影響のない付属品等の破損・不具合等につきましてはご容赦ください。<BR>
-・当方へのお支払い総額を超過する金額の返金や、その他補償には対応いたしかねます。`,
+（<B><FONT COLOR=#FBC46C>原則入金確認後3営業日以内に発送</FONT></B>いたしますが、大型や重量のある製品はお時間をいただく場合もございます。）`,
 
   // 「発送・配送について」：JITBOX・直接引取
   shippingJitbox: `<B><FONT SIZE=6>こちらの商品は基本的に${STORE.shippingArea}にございます<BR><FONT COLOR=#FBC46C>【当方倉庫での直接引取のみ】</FONT>となります。 </FONT><BR>
@@ -900,14 +1039,14 @@ const WORDING = {
   // 「お支払い」の本文
   payment: `    ・落札代金（<B><FONT COLOR=#FBC46C>商品代金＋消費税＋送料</FONT></B>）のご入金をお願い致します。<BR>
     ※一部の大型商品の場合は、送料確定後の決済となるため取引ナビにご入力頂き、当ストアより送料の案内が来るまでお待ちください。（土、日、祝日の場合は翌営業日より順次ご案内いたします）<BR>
-    ・お支払い方法は<B><FONT COLOR=#FBC46C>クレジットカード</FONT></B>・<B><FONT COLOR=#FBC46C>PayPay(残高)</FONT></B>・<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>・<B><FONT COLOR=#FBC46C>銀行振込のみ</FONT></B>となります。<BR>
+    ・お支払い方法は<B><FONT COLOR=#FBC46C>クレジットカード</FONT></B>・<B><FONT COLOR=#FBC46C>PayPay(残高)</FONT></B>${STORE.hasConveniPayment ? '・<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>' : ''}・<B><FONT COLOR=#FBC46C>銀行振込のみ</FONT></B>となります。<BR>
     ※銀行振込の場合、GMOあおぞらネット銀行へのお支払いとなります。その他金融機関の口座はご用意いたしておりません。<BR>
     ※ご落札者様名とお振込名義が異なる場合は、取引ナビの備考欄にご記載ください。<BR>
     ※商品代金引換（代引き）のお取り扱いはしておりません。<BR>
     ※銀行振込の際の振込手数料はご負担願います。<BR>`,
 
   // 「領収書・適格請求書の発行について」の本文
-  receipt: `・適格請求書・領収書につきまして、ストア決済のお支払い方法にて、「<B><FONT COLOR=#FBC46C>PayPay残高等</FONT></B>」「<B><FONT COLOR=#FBC46C>クレジットカード決済</FONT></B>」「<B><FONT COLOR=#FBC46C>PayPayクレジット</FONT></B>」「<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>」のいずれかを<B><FONT COLOR=#FBC46C>ご選択いただいている場合</FONT></B>、ご注文者様は取引ナビより、事業者登録番号が記載された領収書が<B><FONT COLOR=#FBC46C>発行可能</FONT></B>となります。<BR>
+  receipt: `・適格請求書・領収書につきまして、ストア決済のお支払い方法にて、「<B><FONT COLOR=#FBC46C>PayPay残高等</FONT></B>」「<B><FONT COLOR=#FBC46C>クレジットカード決済</FONT></B>」「<B><FONT COLOR=#FBC46C>PayPayクレジット</FONT></B>」${STORE.hasConveniPayment ? '「<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>」' : ''}のいずれかを<B><FONT COLOR=#FBC46C>ご選択いただいている場合</FONT></B>、ご注文者様は取引ナビより、事業者登録番号が記載された領収書が<B><FONT COLOR=#FBC46C>発行可能</FONT></B>となります。<BR>
 お手数ですが下記ヘルプをご確認の上、ご対応くださいますようお願いいたします。<BR>
 <FONT SIZE=2 COLOR=#333333><B><A HREF=https://support.yahoo-net.jp/SccAuctions/s/article/H000014365 TARGET=new>■Yahoo!オークションヘルプ -領収書を発行してほしい（Yahoo!オークションストアとの取引）</A></B></FONT><BR>
 <BR>
@@ -918,8 +1057,8 @@ const WORDING = {
 【<B><FONT COLOR=#FBC46C>ヤフーストア決済</FONT></B>】クレジット会社から発行される明細書<BR>
 上記記載により、銀行振込でのお支払における領収書発行の義務を免れることができるとのことでございますので、ご理解くださいますようお願いいたします。<BR>`,
 
-  // 「注意事項」の本文（全カテゴリ共通）
-  notes: `・<B><FONT COLOR=#951327>中古品のため新品のような綺麗さを求める方、キズ、スレ、汚れ等が気になる方、神経質な方はご入札をお控えください。</FONT></B><BR>
+  // 「注意事項」の本文（全カテゴリ共通）。最後の「質問への対応」の行は拠点の設定で選ぶ（下の notesQuestion）
+  notesBase: `・<B><FONT COLOR=#951327>中古品のため新品のような綺麗さを求める方、キズ、スレ、汚れ等が気になる方、神経質な方はご入札をお控えください。</FONT></B><BR>
 ・既に梱包済みのため写真（画像）の追加・確認等にはご対応できませんので、ご了承ください。<BR>
 ・予告なく出品を取り消す場合がございます。<BR>
 ・ご落札者様側にてクリーニングをされることを前提にご入札ください。<BR>
@@ -929,8 +1068,18 @@ const WORDING = {
 ・商品説明と注意事項の内容に相違がある場合は商品説明の内容が優先となります。<BR>
 ・機材・スピーカー等、接地した状態での使用を前提とした商品は、逆さにする等の確認は避けております。<BR>
 ・底部・接地面の状態に関しましては、状態ランクには加味されておりませんので、キズ・ハガレ等があることを前提にご入札ください。<BR>
-・取引ナビのご送信もしくは最後にご連絡をいただいて以降、<B><FONT COLOR=#951327>一定期間ご連絡をいただけない場合は、ご落札者様のご都合によるキャンセルとさせていただきます。</FONT></B><BR>
+・取引ナビのご送信もしくは最後にご連絡をいただいて以降、<B><FONT COLOR=#951327>一定期間ご連絡をいただけない場合は、ご落札者様のご都合によるキャンセルとさせていただきます。</FONT></B><BR>`,
+
+  // 「注意事項」の最後：質問への対応方針（B-13。保留中のため両案を残し、拠点の questionPolicy で選ぶ）
+  notesQuestion: {
+    // 質問には個別対応しない（統合前の通常版）
+    decline: `
 ・大変申し訳ありませんが、オークションの特性上、ご質問への個別対応は原則行っておりません。記載内容をご確認のうえ、ご納得いただける方のみご入札をお願いいたします。<BR>`,
+    // 質問欄で受け付ける（統合前の幸浦版）
+    accept: `
+・その他、ご不明点等がございましたら、ご質問欄よりご連絡ください。わかる範囲でお答えいたしますが、詳細等、回答いたしかねる場合がございます。<BR>
+・本文中に回答のあるご質問、未確認部分・当方では確認することができない事柄に関するご質問、オークション終了間際・終了当日のご質問には対応いたしかねる場合がございます。<BR>`,
+  },
 
   // 「他店舗情報」の前置き（この下に各店舗へのリンクが並ぶ）
   otherStoresIntro: `・お探しのものは別店舗にあるかも…？<BR>
@@ -950,12 +1099,114 @@ ${STORE.shippingArea}にございます当方倉庫での直接引取をご希�
 ・万が一、商品の不着等がございましたらご連絡ください。<BR>
 ・営業所留めや宅配BOXのご利用に伴う配送上の事故・トラブル等につきましては、当店は一切の責任を負いかねます。
 </FONT>`,
+
+  // 商品詳細の「◆注意事項◆」に入るカテゴリ別の注意（幸浦版の書式。撮影機材の注意は付属品欄の固定文に含めるため、ここには書かない）。
+  // 空のカテゴリは注意事項の見出しごと出さない
+  caution: {
+  guitar:'ギターやベースに関しましては、「トラスロッドに触ってほしくない」というお声を多くいただきましたので、特記がない限り、ロッドの引きしろ確認はいたしておりません。',
+  audio:`オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  speaker:'スピーカーの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。',
+  turntable:`ベルト等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  wind:'管楽器に関しましては、商品到着後、ご落札者様側にてメンテナンスをされることを前提にご入札ください。',
+  violin:'',
+  shamisen:'皮・糸等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・棹の材質および仕様に関する記載は、専門的な鑑定によるものではなく、外観からの推定によるものです。',
+  cartridge:'',
+  tube:'',
+  cymbal:'',
+  other:'',
+  keyboard:'鍵盤楽器の音質・音程に関しまして、測定器等での正確な数値等の計測は行っておりません。',
+  drum:'チューニングの状態やヘッドの張り具合等につきましては、状態ランクには加味されておりません。ご落札者様側にて調整されることを前提にご入札ください。',
+  effector:'エフェクターの音質・音色の感じ方には個人差がございます。測定器等での正確な数値等の計測は行っておりません。',
+  percussion:'',
+  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  camera:'カメラ本体の動作確認は簡易的なものであり、全ての機能・精度を保証するものではございません。<BR>\n・センサーのゴミ・汚れ、レンズ内のカビ・クモリ等は使用状況により見え方が異なる場合がございます。<BR>\n・付属レンズ、バッテリー、充電器等は特記がない限り本体のみの出品となります。',
+  },
+
+  // 「発送・配送について」の中の初期動作保証（全配送方法共通）
+  warranty: `・商品受け取りから<B><FONT COLOR=#FBC46C>7日以内</FONT></B>にご連絡ください。<BR>
+・商品ページに記載もしくは画像に掲載されていない破損・不具合等の問題があった場合は、ご返品後に返金にて対応いたします。<BR>
+<B><FONT COLOR=#FBC46C>★ジャンク品、現状渡し品は保証の対象外となります。</FONT></B><BR>
+・ご連絡方法は、メール・連絡掲示板・お電話にてお願い致します。<BR>
+・事前承諾のなく商品をご返送いただいた場合、対応を致しかねる場合がございます。<BR>
+・本体をメインとした出品となりますので、本体の使用に影響のない付属品等の破損・不具合等につきましてはご容赦ください。<BR>
+・当方へのお支払い総額を超過する金額の返金や、その他補償には対応いたしかねます。`,
+
+  // 「◆動作◆」の直後に付く、ランク別の免責（G・Jのみ。幸浦の実テンプレートから抽出）
+  opDisclaimer: {
+  // G：現行ページ（2026年12月確認・最新書式）に合わせた文言。旧書式（「正常な動作のお約束ができない理由にて…」）の出品も混在している。
+  G: '・外観・演奏コンディションを含め詳細な状態確認を一切致しておらず、記載・掲載以外の確認や画像の追加等も致しかねます。<BR>\n・上記の理由により、状態未確認の【現状渡し品】として出品致します。<BR>\n※こちらの商品は、十分な確認をしていない商品の為、故障や破損、欠品、通常使用可能なコンディションであるお約束が出来ない等、様々な理由にて現状品として出品をさせて頂いております。<BR>\n・細かな状態確認は致しておりませんので記載の無い不良・破損等がある場合がございますが現状品ですのでご容赦ください。<BR>\n・返品・返金などのご対応は出来かねますので、修理・パーツ取りなどを想定しご検討いただけますようお願い致します。',
+  J: '※こちらの商品は、故障や破損、欠品、正常な動作のお約束ができない等、様々な理由にてジャンク品として出品をさせていただいております。<BR>\n細かな状態確認は致しておりませんので記載の無い不良・破損等がある場合がございますがジャンク品ですのでご容赦ください。<BR>\n返品・返金などのご対応は出来かねますので、修理・パーツ取りなどを想定しご検討いただけますようお願いいたします。',
+  },
+
+  // 「◆外観◆」の1行目（幸浦版の書式）。ランクに専用の文（RANK_INFO の appLead）があればそちらを使う
+  appearanceLeadDefault: 'キズ、汚れ等、使用感・経年感の見受けられる外観です。',
+
+  // 「◆付属品◆」の固定文（幸浦版の書式。写真掲載分のみ・撮影備品は付属しない旨を明記）
+  accessoriesFixed: `付属品について<BR><BR>
+・上記品および、掲載画像にあるものがすべてとなります。記載・掲載のないものにつきましては、欠品しているものとお考えください。<BR>
+・台車やスタンド等、当方の撮影用備品は付属いたしませんのでご了承ください。<BR>
+・電源が点いているものでも記載がない、又は詳細画像に単体の画像がないもの(ケーブルが一部写り込んでいるなど)や電源アダプター、電源ケーブルは付属いたしません。<BR>`,
+
+  // JITBOX選択時にページ冒頭へ出す赤字の警告
+  jitboxWarning: `<FONT COLOR=RED SIZE=5><B>
+引渡・配送方法についての詳細はページ中程にございます。<BR>
+ご入札前に、必ず商品ページの最後までお目通しください。<BR>
+<BR>
+※ご不在により着荷予定日時に配送が完了しない等、<BR>
+JITBOXでの配送による荷受トラブルが増えております。<BR>
+ご連絡の不通等によりお取引の継続が困難であると判断した場合等、<BR>
+予告なくお取引のキャンセルとさせていただきます。<BR>
+</B></FONT>`,
+
+  // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す
+  pickupBlock: `<B><FONT COLOR=#cc0000>★</FONT><FONT COLOR=RED>必ずお読みください!!</FONT> 商品のお渡し方法につきまして</B><BR><HR>
+<FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
+・事前にご連絡の上、${STORE.pickupLocationText}にございます当方の倉庫までお引取にお越しください。<BR>
+・ご落札から2週間以内でのお引取をお願いいたしております。<BR>
+・${STORE.pickupHoursText}<BR>
+・当方の案内にて商品をお渡しさせていただきます。許可のない敷地内への立ち入りはご遠慮ください。<BR>
+・お渡しの際に「オークションID」や「取引番号」を照会させていただく場合がございます。<BR>
+・また、ご落札者様側にて手配をしていただけましたら、ご指定の配送業者による集荷への対応が可能でございます。その際の送料は、ご落札者様側負担となります。<BR>
+<BR>
+<FONT SIZE=3 COLOR=#FF0000><B>
+※商品代金に送料は含まれておりません。<BR>
+※商品を安全にお届けする保証ができかねると判断いたしておりますので、配送によるお渡しの場合は、初期不具合等、いかなる場合も当方では補償等の対応をいたしかねます。<BR>
+※当方では、ご指定の配送業者様へのお引き渡しにのみ対応させていただきます。配送業者の手配や梱包・養生等には一切対応をいたしかねます。<BR>
+※配送によるお渡しをご希望の場合は、配送業者・ご担当者様名や、ご希望の集荷日時等を、ご落札後にご連絡ください。<BR>
+※また集荷の際、ご担当者様に「オークションID」や「取引番号」を照会させていただく場合がございますので、申し送りをお願いいたします。<BR>
+</B></FONT>
+上記内容につきましてご理解の上、ご入札くださいますようお願いいたします。`,
+
+  // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける
+  jitboxCharterBlock: `<BR><BR>
+<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</FONT></B><BR>
+<FONT COLOR=RED><B>・個人宅へのお届けはできません。取引ナビのお届け先欄には「法人名」やお店等の「屋号・商号」をご入力ください。<BR>
+・ご落札後メッセージにて「①配送希望日時」「②日中確実にご対応が可能なお電話番号(携帯電話番号等)」をご連絡ください。<BR>
+※9時～18時の間の3時間以上の幅で配送時間指定が可能です(ex.10～13時指定・13時～17時指定etc…)。配送の際のお立ち会いが必須となりますので、確実にお受け取りいただけます日時をご指定ください。(日曜の配送はご指定いただけません。)<BR>
+・ご連絡確認のタイミング等によりましては、ご希望日時の配送指定をいたしかねる場合がございます。お日にちには余裕をもって、念のため第三候補くらいまでの日時をご指定ください。<BR>
+・配送指定日時にお受け取りいただけず持ち戻りとなりました場合、商品は当方への返送となります。その場合、当方への返送料・再送料につきましてはお客様負担となります。<BR>
+・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></FONT></B>
+・取引ナビの「お届け方法」は必ず「JITBOXチャーター便」をお選びください。なお、商品代金に送料は含まれておりません。<BR>
+・お届けは4トン車となります。4トン車が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
+※階上等の「縦持ち」・人力による台車移動等の「横持ち」をはじめ、配送のオプションは原則ご利用いただけません。<BR>
+・北海道等一部地域への配送料がご落札後の案内となる場合がございます。(道内のエリアにより49,720から55,880円(税込)/本程度の配送料を頂戴いたします。)<BR>
+・ご連絡の確認から集荷まで1週間以内を予定いたしております。それ以降になる場合は別途ご案内を差し上げます。<BR>
+・原則ドライバー1名での配送となります。重量物の場合、荷下ろしをお手伝いいただきます。<BR>
+・商品は現状にて配送業者にお渡しいたします。当方での梱包・養生等はいたしておりません。<BR>
+・離島や山岳地域など、エリアによっては配送不可の場合がございます。`,
 };
+
+// 組み立て済みの文（WORDING の中では他の項目を参照できないため、定義の後で組み立てる）
+// 通常配送・西濃：本文の後に初期動作保証を続ける（統合前の通常版と同じ並び）
+WORDING.shippingNormal = WORDING.shippingNormalBody + '<BR>\n<BR>\n初期動作保証について<BR>\n' + WORDING.warranty;
+WORDING.shippingSeino = WORDING.shippingSeinoBody + '<BR>\n<BR>\n初期動作保証について<BR>\n' + WORDING.warranty;
+// 注意事項：共通部分＋拠点の設定（questionPolicy）に応じた質問対応の行
+WORDING.notes = WORDING.notesBase + WORDING.notesQuestion[STORE.questionPolicy];
 
 // 属性セレクタ内に文字列を埋め込む際のエスケープ（"と\をエスケープし、崩れた貼付でもクラッシュさせない）
 function escAttr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
 
-let currentCat = 'audio', currentRank = 'C';
+let currentCat = 'audio', currentRank = DEFAULT_RANK;
 let guitarType = 'electric'; // ギターカテゴリ限定：'electric' または 'acoustic'
 let violinType = 'violin'; // バイオリンカテゴリ限定：'violin'/'viola'/'cello'/'ukulele'
 
@@ -990,6 +1241,10 @@ const CONDITION_TO_YAHOO_STATE = {
   '未使用': '未使用',
   '未使用に近い': '未使用に近い',
   '目立った傷や汚れなし': '目立った傷や汚れなし',
+  // 状態の選択肢をヤフオク標準の言葉に統一したため（2026-12-15）、今の選択肢はそのまま対応する
+  'やや傷や汚れあり': 'やや傷や汚れあり',
+  '傷や汚れあり': '傷や汚れあり',
+  '全体的に状態が悪い': '全体的に状態が悪い',
 };
 
 // CSV「配送グループ」列の判定（店舗ごとのSTORE.shippingGroupMapに基づく）。
@@ -1010,13 +1265,6 @@ function selPattern(btn) {
   btn.classList.add('active');
   currentPattern = btn.dataset.v;
   document.getElementById('pattern-note').textContent = PATTERN_INFO[currentPattern].note;
-}
-
-function toggleConditionRare() {
-  const group = document.getElementById('condition-rare-group');
-  const isHidden = group.classList.contains('hidden');
-  group.classList.toggle('hidden', !isHidden);
-  document.getElementById('condition-rare-toggle').textContent = isHidden ? 'その他の状態を隠す' : 'その他の状態（新品・未使用など）を表示';
 }
 
 const VIOLIN_SIZE_OPTIONS = {
@@ -1386,6 +1634,7 @@ function selRank(btn) {
   currentRank = btn.dataset.v;
   document.getElementById('rank-note').textContent = RANK_INFO[currentRank].note;
   buildOpBase();
+  buildConditionOptions(); // 状態の選択肢はランクごとに違うため作り直す
   if(currentCat === 'cymbal') buildChks();
 }
 
@@ -1547,7 +1796,8 @@ function toggleLoc(btn) {
 function buildOpBase() {
   const el = document.getElementById('op-base');
   const isGJ = ['G','J'].includes(currentRank);
-  const isCD = ['C','D'].includes(currentRank);
+  // 動作項目の1番目を既定チェックにするランク（legacy：C・D／new：A・B）。S・旧A・旧Bは既定チェックなし。
+  const isCD = RANK_CFG.autoCheckFirst.includes(currentRank);
   let opts;
   if(currentCat === 'audio' || currentCat === 'turntable' || currentCat === 'speaker' || currentCat === 'guitaramp') {
     if(currentRank === 'G') opts = OP_BASE_AUDIO_G;
@@ -1665,8 +1915,16 @@ function updateCarrierColor() {
 function onCarrierChange() {
   const v = document.querySelector('input[name=carrier]:checked').value;
   const isNormalSizeCarrier = v==='ゆうパック' || v==='佐川急便' || v==='ヤマト運輸' || v==='西濃運輸';
+  // 直接引取のみでも三辺・重量を出す拠点（幸浦の書式）は、JITBOX用の入力欄を共有して表示する
+  const isPickupWithDims = v==='直接引取のみ' && IS_SACHIURA_LAYOUT;
   document.getElementById('size-normal-area').classList.toggle('hidden', !isNormalSizeCarrier);
-  document.getElementById('size-jitbox-area').classList.toggle('hidden', v!=='JITBOX');
+  document.getElementById('size-jitbox-area').classList.toggle('hidden', v!=='JITBOX' && !isPickupWithDims);
+  // 「2台に分けて梱包する」はJITBOXチャーター便限定の機能のため、直接引取のみでは非表示にし強制OFFにする
+  document.getElementById('jitbox-double-option').classList.toggle('hidden', v==='直接引取のみ');
+  if(v==='直接引取のみ' && document.getElementById('jitbox-double-chk').checked) {
+    document.getElementById('jitbox-double-chk').checked = false;
+    toggleJitboxDouble();
+  }
   rebuildSizeInputElement(v);
   rebuildAllMultiSizeInputs(v);
 }
@@ -1942,6 +2200,138 @@ function normalizeFreeText(text) {
   return result;
 }
 
+// ===== 幸浦の書式（統合前の幸浦版の骨格）の部品 =====
+// 幅の指定（2026-12-11 変更）。現行ページ・通常版は 帯64%／本文58%。スマホで本文が約199pxと狭いため、幸浦で広げた。
+// 決定事項（2026-12-15）で全拠点この幅に揃える予定（手順4）
+const HEAD_W = '95%';
+const BODY_W = '90%';
+// セクション見出し（マロン色の帯）
+function sectionHeading(title, color) {
+  return `<TABLE BORDER=1 CELLPADDING=10 CELLSPACING=0 WIDTH=${HEAD_W}>
+  <TR><TD BGCOLOR=#EA5F3A ALIGN=center><B><FONT SIZE=5 COLOR=${color || '#FBE8DA'}>${title}</FONT></B></TD></TR></TABLE>
+<BR><BR>`;
+}
+// 本文ボックス（枠線なし・幅はBODY_W）
+function sectionBox(body) {
+  return `<TABLE BORDER=0 WIDTH=${BODY_W}>
+  <TR><TD ALIGN=left>
+    <FONT SIZE=3 COLOR=#000000>
+${body}
+    </FONT>
+  </TD></TR>
+</TABLE>`;
+}
+// 商品詳細の各項目見出し（◆外観◆ など）
+function detailHeading(title) {
+  return `<B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>${title}</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B><BR><HR WIDTH=100%>`;
+}
+// 「商品ランク概要」の表：ランク体系（RANK_INFO）から作る。体系を切り替えても表と本文の色・文言がずれないようにするため
+function buildRankOverviewTable() {
+  return `<TABLE BGCOLOR=#000000 BORDER=0 CELLPADDING=10 CELLSPACING=1 WIDTH=720>
+${RANK_CFG.overviewOrder.map(r => `<TR><TD ALIGN=center BGCOLOR=#D3D3D3 VALIGN=middle WIDTH=50><FONT SIZE=4 COLOR=${RANK_INFO[r].color}><B>${r}</B></FONT></TD><TD ALIGN=center BGCOLOR=#FFFFFF VALIGN=middle WIDTH=80><FONT SIZE=3><B><SMALL>${RANK_INFO[r].label}</SMALL></B></FONT></TD><TD ALIGN=left BGCOLOR=#FBE8DA VALIGN=middle><FONT SIZE=3><SMALL>${RANK_INFO[r].note}</SMALL></FONT></TD></TR>`).join('\n')}
+</TABLE>`;
+}
+
+// 幸浦の書式でヤフオクHTMLを組み立てる（統合前の幸浦版と1文字も変えない。tests/snapshots/sachiura で照合）
+function buildYahooHtmlSachiura(p) {
+  const { rank, rankInfo, cat, carrier, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines } = p;
+  // 動作欄直後に付く免責文。G・Jのみ（A〜Dは「初期動作保証について」でカバーするため何も出さない）
+  const opDisclaimer = ['G','J'].includes(rank) ? WORDING.opDisclaimer[rank] : '';
+
+  // 商品のお渡し方法（JITBOX・直接引取のみで商品詳細の直後に付ける。通常配送では付けない）
+  let pickupBlock = '';
+  let pickupWarning = '';
+  if(carrier === 'JITBOX') {
+    pickupWarning = WORDING.jitboxWarning;
+    pickupBlock = WORDING.pickupBlock + WORDING.jitboxCharterBlock;
+  } else if(carrier === '直接引取のみ') {
+    pickupBlock = WORDING.pickupBlock; // JITBOXチャーター便の案内(②)は付けない
+  }
+
+  // 発送・配送について：JITBOX/直接引取のみは上の①②の案内と矛盾するため、通常配送の文（倉庫来店引取不可など）は出さない。
+  // 初期動作保証は独立見出しにせず、このボックス内に「初期動作保証について」の小見出しで続ける（現行ページの書式）
+  // TODO(手順4)：西濃・複数個口の文もこの書式で出せるようにする（今は幸浦が使わない配送方法のため未対応）
+  const shippingBoxContent = (carrier === 'JITBOX' || carrier === '直接引取のみ') ? '' : WORDING.shippingNormalBody;
+  const shippingAndWarranty = (shippingBoxContent ? shippingBoxContent + '<BR>\n<BR>\n' : '') + '初期動作保証について<BR>\n' + WORDING.warranty;
+  const caution = WORDING.caution[cat];
+
+  return `${pickupWarning}${rankInfo.banner ? WORDING.banner+'\n\n' : ''}<CENTER>
+<BR>${sectionHeading('商　品　詳　細')}
+
+<TABLE BORDER=0 WIDTH=${BODY_W}>
+<TR><TD ALIGN=left>${detailHeading('商品ランク')}
+
+<FONT SIZE=4 COLOR=#333333><B>★商品ランク</B></FONT><FONT SIZE=7 COLOR=${rankInfo.color}><B><SPAN>【 ${rank} 】</SPAN></B></FONT><FONT SIZE=3 COLOR=#A9A9A9><BR>◇${rankInfo.label}◇${rankInfo.lineNote || rankInfo.note}</FONT><BR>
+<BR><BR></TD></TR><TR><TD ALIGN=left>
+${detailHeading('外観')}
+
+${rankInfo.appLead || WORDING.appearanceLeadDefault}<BR>
+${appLines}
+<BR><BR></TD></TR><TR><TD ALIGN=left>
+${!opToggle ? '' : `${detailHeading('動作')}
+
+${opLines}
+<BR>
+${opDisclaimer ? `${opDisclaimer}<BR>` : ''}
+<BR><BR>`}</TD></TR><TR><TD ALIGN=left>
+${!sizeLines.trim() ? '' : `${detailHeading('サイズ')}
+
+${sizeLines}
+
+<BR><BR></TD></TR><TR><TD ALIGN=left>`}${!weightHeadingLine ? '' : `${detailHeading('重量')}
+
+${weightHeadingLine}
+<BR><BR></TD></TR><TR><TD ALIGN=left>`}${detailHeading('付属品')}
+
+${WORDING.accessoriesFixed}
+${accLines}
+
+<BR><BR></TD></TR>${caution ? `<TR><TD ALIGN=left>${detailHeading('注意事項')}
+・${caution}
+</TD></TR>` : ''}</TABLE>
+
+${pickupBlock ? `<BR>${sectionBox(pickupBlock)}\n` : ''}
+<BR>${sectionHeading('店　舗　情　報')}
+
+<TABLE BORDER=0 WIDTH=${BODY_W}>
+  <TR><TD ALIGN=left>
+    ${detailHeading('店舗名')}
+    <FONT SIZE=3 COLOR=#000000>${STORE.storeName}</FONT>
+  </TD></TR>
+  <TR><TD ALIGN=left>
+    ${detailHeading('発送元エリア')}
+    <FONT SIZE=3 COLOR=#000000>${STORE.shippingArea}</FONT>
+  </TD></TR>
+</TABLE>
+<BR><BR>
+
+${sectionHeading('商　品　ラ　ン　ク　概　要')}
+${buildRankOverviewTable()}
+<BR><BR>
+
+${sectionHeading('お　取　引　の　流　れ')}
+${sectionBox(WORDING.tradeFlow + '<BR>')/* 幸浦版は最終行の末尾にも<BR>がある（手順4で一本化するときに揃える） */}
+<BR><BR>
+
+${sectionHeading('お 支 払 い')}
+${sectionBox(WORDING.payment)}
+<BR><BR>
+
+${sectionHeading('領 収 書 ・ 適 格 請 求 書 の 発 行 に つ い て')}
+${sectionBox(WORDING.receipt)}
+<BR><BR>
+
+${sectionHeading('発 送 ・ 配 送 に つ い て')}
+${sectionBox(shippingAndWarranty)}
+<BR><BR>
+
+${sectionHeading('注　意　事　項', '#951327')}
+${sectionBox(WORDING.notes)}
+<BR><BR>
+
+</CENTER>`;
+}
+
 function generate() {
   updateShippingSummary();
   const rank = currentRank;
@@ -2120,7 +2510,9 @@ function generate() {
   allOpItems.forEach(o => { opLines += `・★${o}<BR>\n`; });
   opFrees.forEach(o => { opLines += `・★${o}<BR>\n`; });
   if(noSoundLine) opLines += `・★${noSoundLine}<BR>\n`;
-  if(isGJ && opToggle) {
+  // 幸浦の書式では、G/Jの保証対象外の旨は動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に
+  // 含まれているため、ここでは足さない（重複表示を避けるため）
+  if(isGJ && opToggle && !IS_SACHIURA_LAYOUT) {
     opLines += WORDING.opDisclaimerGJ;
   }
 
@@ -2171,11 +2563,30 @@ function generate() {
       if(h||w||d) jitboxShort += ` H約${h}mm×W約${w}mm×D約${d}mm`;
       if(jitboxWeightChk && jitboxWeightFmt) jitboxShort += ` ${jitboxWeightFmt}`;
     }
+  } else if(carrier === '直接引取のみ' && IS_SACHIURA_LAYOUT) {
+    // 幸浦の書式：JITBOX用の入力欄（H/W/D・重量）を共有して三辺・重量も出す。「2台に分けて梱包」はJITBOX限定のため対象外
+    const h = document.getElementById('jitbox-h').value.trim();
+    const w = document.getElementById('jitbox-w').value.trim();
+    const d = document.getElementById('jitbox-d').value.trim();
+    const pickupWeightChk = document.getElementById('jitbox-weight-chk').checked;
+    const pickupWeightVal = document.getElementById('jitbox-weight-input').value.trim();
+    const pickupWeightFmt = pickupWeightVal ? `約${pickupWeightVal.replace(/[^0-9.]/g,'')}kg` : '';
+    const pickupSize = (h||w||d) ? `H約${h||'?'}mm×W約${w||'?'}mm×D約${d||'?'}mm` : '';
+    sizeLines += `・★【当方倉庫での直接引取のみ】<BR>`;
+    if(pickupSize) sizeLines += `\n・★【${pickupSize}】<BR>`;
+    if(pickupWeightChk && pickupWeightFmt) sizeLines += `\n・★【重量：${pickupWeightFmt}】<BR>`;
+    jitboxShort = '直接引取のみ';
+    if(h||w||d) jitboxShort += ` H約${h}mm×W約${w}mm×D約${d}mm`;
+    if(pickupWeightChk && pickupWeightFmt) jitboxShort += ` ${pickupWeightFmt}`;
   } else if(carrier === '直接引取のみ') {
     sizeLines += `・★【当方倉庫での直接引取のみ】<BR>`;
   } else if(multiChk && multiVal) {
     sizeLines += `・★【${carrier}・${multiVal}】<BR>`;
-    if(weightChk && weightFmt && !STORE.weightAsHeading) sizeLines += `\n・★【重量：${weightFmt}】<BR>`;
+    // 幸浦の書式は重量を必ず「◆重量◆」に出すため、ここには出さない
+    if(weightChk && weightFmt && !STORE.weightAsHeading && !IS_SACHIURA_LAYOUT) sizeLines += `\n・★【重量：${weightFmt}】<BR>`;
+  } else if(IS_SACHIURA_LAYOUT) {
+    // 幸浦の書式：通常配送は運送会社・サイズ区分の行を出さない（送料はヤフオク側の「送料詳細」に出るため）。
+    // 三辺・重量は下の「◆重量◆」に出す
   } else {
     sizeLines += `・★【${carrier}・${sizeFmt}】<BR>`;
     if(normalDimsChk && normalDimsFmt) sizeLines += `\n・★【${normalDimsFmt}】<BR>`;
@@ -2184,13 +2595,22 @@ function generate() {
 
   // 重量（独立見出し）：店舗設定でweightAsHeadingが有効な場合のみ、通常サイズ・複数個口の重量を
   // 「◆サイズ◆」ではなく別セクション「◆重量◆」として出力する。JITBOX・直接引取のみは対象外（現状維持）。
-  const weightHeadingApplicable = STORE.weightAsHeading && carrier !== 'JITBOX' && carrier !== '直接引取のみ';
-  const weightHeadingLine = (weightHeadingApplicable && weightChk && weightFmt)
-    ? `・★【重量：${weightFmt}】<BR>` : '';
+  // 幸浦の書式（現行ページ・2026年12月確認）：三辺と重量はどちらも「◆重量◆」内に「・H約…」「・約Xkg」で出す。
+  let weightHeadingLine = '';
+  if(IS_SACHIURA_LAYOUT) {
+    if(carrier !== 'JITBOX' && carrier !== '直接引取のみ') {
+      if(normalDimsChk && normalDimsFmt) weightHeadingLine += `・${normalDimsFmt}<BR>\n`;
+      if(weightChk && weightFmt) weightHeadingLine += `・${weightFmt}<BR>\n`;
+    }
+  } else {
+    const weightHeadingApplicable = STORE.weightAsHeading && carrier !== 'JITBOX' && carrier !== '直接引取のみ';
+    weightHeadingLine = (weightHeadingApplicable && weightChk && weightFmt)
+      ? `・★【重量：${weightFmt}】<BR>` : '';
+  }
 
   // サイズ（自社記録用）
   let sizeShort;
-  if(carrier === 'JITBOX') {
+  if(carrier === 'JITBOX' || (carrier === '直接引取のみ' && IS_SACHIURA_LAYOUT)) {
     sizeShort = jitboxShort;
   } else if(carrier === '直接引取のみ') {
     sizeShort = '直接引取のみ';
@@ -2209,8 +2629,13 @@ function generate() {
   const accCatChecked = [...document.querySelectorAll('.acc-cat-chk:checked')].map(c=>c.value);
   if(accCatChecked.length) accLines += `・★${accCatChecked.join('、')}が付属します。<BR>\n`;
   if(accFree) accLines += `・★${accFree}<BR>\n`;
-  if(accPhoto) accLines += WORDING.accessoriesAllInPhoto;
+  // 幸浦の書式は付属品欄が固定文（写真掲載分のみ）を持つため、「写真のもので全て」の行は出さない（メモ用のみ）
+  if(accPhoto && !IS_SACHIURA_LAYOUT) accLines += WORDING.accessoriesAllInPhoto;
 
+  // 幸浦の書式：HTMLの骨格ごと別の関数で組み立てる（手順4で一本化するまでの仮の分岐）
+  if(IS_SACHIURA_LAYOUT) {
+    yahooHTML = buildYahooHtmlSachiura({ rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines });
+  } else {
   // 発送セクション
   let shippingSection = '';
   if(carrier === 'JITBOX') {
@@ -2266,7 +2691,7 @@ ${accLines || WORDING.accessoriesAllInPhoto}
 
 <BR><BR></TD></TR><TR><TD ALIGN=left><B><FONT SIZE=3 COLOR=#FBC46C>◆</FONT><FONT SIZE=3 COLOR=#000000>注意事項</FONT><FONT SIZE=3 COLOR=#FBC46C>◆</FONT></B>
 <BR><HR WIDTH=100%>
-・${WORDING.caution[cat]||WORDING.caution.guitar}
+・${WORDING.cautionStandard[cat]||WORDING.cautionStandard.guitar}
 </TD></TR></TABLE>
 
 <BR><CENTER>
@@ -2368,6 +2793,7 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 </TABLE>
 
 </CENTER>`;
+  } // 書式の分岐ここまで
 
   // ★自社記録テキスト生成（新フォーマット：復元重視）
   const CAT_LABEL = {guitar:'ギター・ベース',audio:'オーディオ',speaker:'スピーカー',turntable:'ターンテーブル',wind:'管楽器',violin:'バイオリン',shamisen:'三線・三味線',cartridge:'カートリッジ',tube:'真空管',cymbal:'シンバル',other:'その他（ホビー・書籍・雑貨）',keyboard:'鍵盤楽器',drum:'ドラム',effector:'エフェクター',percussion:'その他打楽器',guitaramp:'ギターアンプ',camera:'カメラ'};
@@ -2675,14 +3101,56 @@ function downloadConfirmedCsv() {
   URL.revokeObjectURL(url);
 }
 
+// ===== ヤフオクHTMLのプレビュー =====
+// 生成した説明HTMLを、ヤフオクの表示に近い白背景のiframeで確認する（外部通信なし）
+function openPreview() {
+  generate();
+  if(!yahooHTML) return; // 入力不備で生成できなかった場合は出力欄のメッセージを確認してもらう
+  setPreviewWidth('pc');
+  document.getElementById('preview-modal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closePreview() {
+  document.getElementById('preview-modal').classList.add('hidden');
+  document.getElementById('preview-frame').srcdoc = '';
+  document.body.style.overflow = '';
+}
+// 実ページ（ヤフオク）の説明欄の表示条件を再現したプレビュー用ドキュメント（2026-12-11 に実ページで計測した値）
+//   PC    ：説明欄の幅948px（カード980px−余白16px×2）、フォントHiragino Kaku Gothic ProN／Meiryo、16px・行間24px、
+//           文字色#2f2c2b、折返しbreak-all、はみ出しは横スクロール
+//   スマホ：説明欄の幅343px（375px−余白16px×2）。<font>のサイズは全て16px固定、tableはmax-width:100%、imgは幅100%以内。
+//           コンテナ幅より広い固定幅（WIDTH=1000・720等）のtableは、実ページでは343pxに置き換えられる
+// ※実ページの仕様が変わったら、この関数の数値を直す
+function buildPreviewDoc(mode) {
+  const sp = mode === 'sp';
+  let body = yahooHTML;
+  if(sp) body = body.replace(/<TABLE[^>]*>/gi, tag => tag.replace(/WIDTH=(\d+)(?![\d%])/i, (m, w) => (+w > 343 ? 'WIDTH=343' : m)));
+  const css = 'html,body{margin:0;background:#fff}'
+    + 'body{padding:16px;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;font-size:16px;line-height:1.5;color:#2f2c2b;word-break:break-all}'
+    + 'img{max-width:100%;height:auto}table{max-width:100%}'
+    + (sp ? 'font{font-size:16px}' : '');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body><div style="overflow-x:auto">' + body + '</div></body></html>';
+}
+function setPreviewWidth(mode) {
+  document.getElementById('preview-modal').classList.toggle('pv-mobile', mode === 'sp');
+  if(yahooHTML) document.getElementById('preview-frame').srcdoc = buildPreviewDoc(mode);
+  document.getElementById('pv-btn-pc').classList.toggle('active', mode !== 'sp');
+  document.getElementById('pv-btn-sp').classList.toggle('active', mode === 'sp');
+}
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && !document.getElementById('preview-modal').classList.contains('hidden')) closePreview();
+});
+
 function resetAll() {
   // カテゴリは保持（連続で同じカテゴリを扱うことが多いため）
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
-  document.querySelector('.rank-C').classList.add('active');
-  currentRank = 'C';
-  document.getElementById('rank-note').textContent = RANK_INFO['C'].note;
+  document.querySelector('.rank-' + DEFAULT_RANK).classList.add('active');
+  currentRank = DEFAULT_RANK;
+  document.getElementById('rank-note').textContent = RANK_INFO[DEFAULT_RANK].note;
 
-  document.querySelector('input[name=condition][value="ややキズ"]').checked = true;
+  buildConditionOptions(); // 既定ランクの選択肢に作り直す（前の商品のランクの選択肢を残さない）
+  const defaultCond = document.querySelector('input[name=condition][value="やや傷や汚れあり"]');
+  if(defaultCond) defaultCond.checked = true;
 
   document.getElementById('cymbal-diameter-input').value = '';
   document.getElementById('cymbal-diameter-input').style.borderColor = '';
@@ -2789,14 +3257,17 @@ function resetAll() {
   document.getElementById('multi-area').classList.add('hidden');
   document.getElementById('acc-photo').checked = true;
 
-  document.querySelector('input[name=carrier][value="ゆうパック"]').checked = true;
+  // 配送方法は拠点の既定（STORE.defaultCarrier）に戻す
+  document.querySelector(`input[name=carrier][value="${escAttr(STORE.defaultCarrier)}"]`).checked = true;
   updateCarrierColor();
   // ここでrebuildSizeInputElementを呼ばないと、直前に佐川急便/ヤマト運輸を選んでいた場合、
-  // キャリアの選択自体はゆうパックに戻るのに、サイズ欄（#size-input）だけ前のキャリアの
+  // キャリアの選択自体は既定に戻るのに、サイズ欄（#size-input）だけ前のキャリアの
   // プルダウン（例：佐川急便の選択肢）が残ってしまう（実際に発生が報告された不具合）。
-  rebuildSizeInputElement('ゆうパック');
+  rebuildSizeInputElement(STORE.defaultCarrier);
   document.getElementById('size-normal-area').classList.remove('hidden');
   document.getElementById('size-jitbox-area').classList.add('hidden');
+  // 直接引取のみで隠した「2台に分けて梱包」を戻す（既定の配送方法は通常配送のため）
+  document.getElementById('jitbox-double-option').classList.remove('hidden');
 
   // カテゴリに応じて重量チェックを設定（ギターのみON）
   document.getElementById('weight-chk').checked = (currentCat === 'guitar');
@@ -2812,8 +3283,6 @@ function resetAll() {
   document.querySelectorAll('#pattern-group .btn').forEach(b=>b.classList.toggle('active', b.dataset.v==='A'));
   currentPattern = 'A';
   document.getElementById('pattern-note').textContent = PATTERN_INFO['A'].note;
-  document.getElementById('condition-rare-group').classList.add('hidden');
-  document.getElementById('condition-rare-toggle').textContent = 'その他の状態（新品・未使用など）を表示';
 
   document.getElementById('out-internal').textContent = '← 下の「生成」ボタンを押してください';
   document.getElementById('out-yahoo').textContent = '← 下の「生成」ボタンを押してください';
@@ -2827,6 +3296,7 @@ function resetAll() {
 }
 
 buildChks();
+buildConditionOptions();
 document.getElementById('weight-chk').checked = false;
 document.getElementById('weight-input').classList.add('hidden');
 
@@ -2927,6 +3397,13 @@ function selMode(btn) {
   }
 }
 
+// 初期モードは拠点ごと（STORE.defaultMode）。幸浦は②ヤフオク下書き（入力から）で開く（2026-12-11 変更）。
+// body の初期クラスとタブの active は①のまま HTML に書いてあり、ここで拠点の既定に切り替える
+if(STORE.defaultMode && STORE.defaultMode !== 'check') {
+  selMode(document.querySelector(`.mode-tab[data-mode="${STORE.defaultMode}"]`));
+  updateShippingSummary();
+}
+
 // ===== 自社記録メモの解析（貼付モード用） =====
 function parsePastedMemo() {
   const text = document.getElementById('paste-input').value;
@@ -2964,7 +3441,7 @@ function parsePastedMemo() {
   resetAll();
 
   // カテゴリ復元
-  const CAT_REVERSE = {'ギター・ベース':'guitar','ギター・ベース（エレキ）':'guitar','ギター・ベース（アコースティック）':'guitar','オーディオ':'audio','スピーカー':'speaker','ターンテーブル':'turntable','管楽器':'wind','バイオリン':'violin','バイオリン・ウクレレ':'violin','カートリッジ':'cartridge','真空管':'tube','シンバル':'cymbal','その他（ホビー・書籍・雑貨）':'other','鍵盤楽器':'keyboard','ドラム':'drum','エフェクター':'effector','その他打楽器':'percussion','ギターアンプ':'guitaramp','カメラ':'camera'};
+  const CAT_REVERSE = {'ギター・ベース':'guitar','ギター・ベース（エレキ）':'guitar','ギター・ベース（アコースティック）':'guitar','オーディオ':'audio','スピーカー':'speaker','ターンテーブル':'turntable','管楽器':'wind','バイオリン':'violin','バイオリン・ウクレレ':'violin','三線・三味線':'shamisen','三線・三味線（三味線）':'shamisen','三線・三味線（三線）':'shamisen','カートリッジ':'cartridge','真空管':'tube','シンバル':'cymbal','その他（ホビー・書籍・雑貨）':'other','鍵盤楽器':'keyboard','ドラム':'drum','エフェクター':'effector','その他打楽器':'percussion','ギターアンプ':'guitaramp','カメラ':'camera'};
   const cat = CAT_REVERSE[data['カテゴリ']] || 'guitar';
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===cat));
   currentCat = cat;
@@ -2979,24 +3456,40 @@ function parsePastedMemo() {
   // 弦高入力欄の表示制御（値の復元は行わず、外装自由記入の1行としてそのまま復元される）
   document.getElementById('string-height-area').classList.toggle('hidden', !(isGuitarCat && STORE.showStringHeightField));
 
-  // ランク復元
-  const rank = (data['商品ランク']||'C').trim();
+  // 三線・三味線の種別復元（カテゴリ名に含まれるサフィックスから判定）
+  // ※統合前の通常版はカテゴリ名の逆引きに三線・三味線が無く、ギターとして復元されていた（幸浦版で修正済みの内容を取り込み）
+  const isShamisenCat = cat === 'shamisen';
+  if(isShamisenCat) {
+    shamisenType = (data['カテゴリ']||'').includes('三線') ? 'sanshin' : 'shamisen';
+    const shamisenTypeRadio = document.querySelector(`input[name="shamisen-type"][value="${shamisenType}"]`);
+    if(shamisenTypeRadio) shamisenTypeRadio.checked = true;
+    document.querySelectorAll('#shamisen-type-group .carrier-label').forEach(l => {
+      l.classList.toggle('selected', !!l.querySelector('input:checked'));
+    });
+  }
+  buildAccCatChks(); // カテゴリ別の付属品チェック欄の表示状態を同期
+
+  // ランク復元（今のランク体系にない文字は既定ランクに戻して警告。体系をまたぐとA/B/Cの意味が変わるため）
+  let rank = (data['商品ランク']||DEFAULT_RANK).trim();
+  const rankNotInScheme = !RANK_INFO[rank] || (RANK_SCHEME === 'new' && rank === 'C'); // 新体系のCは表示専用で入力に使えない
+  let rankWarn = '';
+  if(rankNotInScheme) { rankWarn = `ランク「${rank}」は現在のランク体系にないため、既定（${DEFAULT_RANK}）にしました`; rank = DEFAULT_RANK; }
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.toggle('active', b.dataset.v===rank));
   currentRank = rank;
   if(RANK_INFO[rank]) document.getElementById('rank-note').textContent = RANK_INFO[rank].note;
+  buildConditionOptions(); // ランクに応じた状態選択肢に作り直してから復元する
 
   buildChks(); // カテゴリ・ランクに応じて選択肢再構築
 
-  // 状態復元
-  const cond = data['状態'];
-  if(cond) {
+  // 状態復元。統合前の通常版の旧い言葉（ややキズ・キズ・状態悪い・新品）は今の言葉に読み替える。
+  // 復元先のランクにその選択肢が無い場合は復元されず、既定選択のままになる（警告を出す）
+  let condWarn = '';
+  const condRaw = (data['状態']||'').trim();
+  if(condRaw) {
+    const cond = CONDITION_ALIASES[condRaw] || condRaw;
     const r = document.querySelector(`input[name=condition][value="${escAttr(cond)}"]`);
     if(r) r.checked = true;
-    // レア状態（新品・未使用など）が選ばれていた場合は折りたたみを開いておく
-    if(!['ややキズ','キズ','状態悪い'].includes(cond)) {
-      document.getElementById('condition-rare-group').classList.remove('hidden');
-      document.getElementById('condition-rare-toggle').textContent = 'その他の状態を隠す';
-    }
+    else condWarn = `状態「${condRaw}」はランク${rank}の選択肢にないため、既定の選択にしました`;
   }
 
   // ヤフオク出品情報の復元（任意項目。メモに含まれていなければ何もしない）
@@ -3242,9 +3735,22 @@ function parsePastedMemo() {
         }
       }
       sizeMatched = true;
-    } else if(sizeRaw === '直接引取のみ') {
+    } else if(sizeRaw.startsWith('直接引取のみ')) {
       document.querySelector('input[name=carrier][value="直接引取のみ"]').checked = true;
       onCarrierChange(); updateCarrierColor();
+      // 幸浦の書式のメモは「直接引取のみ H約…×W約…×D約… 約Xkg」と三辺・重量を持つ
+      const hwd = sizeRaw.match(/H約?(\d+)(?:mm)?×W約?(\d+)(?:mm)?×D約?(\d+)(?:mm)?/);
+      if(hwd) {
+        document.getElementById('jitbox-h').value = hwd[1];
+        document.getElementById('jitbox-w').value = hwd[2];
+        document.getElementById('jitbox-d').value = hwd[3];
+      }
+      const wM = sizeRaw.match(/約([\d.]+)kg/);
+      if(wM) {
+        document.getElementById('jitbox-weight-chk').checked = true;
+        toggleJitboxWeight();
+        document.getElementById('jitbox-weight-input').value = wM[1];
+      }
       sizeMatched = true;
     } else {
       // 重量パート抜き出し
@@ -3259,11 +3765,13 @@ function parsePastedMemo() {
       // 業者判定
       const NORMAL_CARRIERS = ['ゆうパック','佐川急便','ヤマト運輸','西濃運輸'];
       let carrierMatch = NORMAL_CARRIERS.find(c => rest.startsWith(c)) || null;
-      // 自店舗で対応していない配送方法（例：西濃運輸は大阪門真店限定）が復元されないようにする。
-      // 店舗間でメモを融通する運用は取らない方針のため、該当時はゆうパックに置き換えて警告する。
-      if(carrierMatch === '西濃運輸' && !STORE.hasSeino) {
-        sizeParseWarnings.push('西濃運輸（他店舗専用の配送方法）が含まれていたため、ゆうパックに置き換えました。配送方法を確認してください。');
-        carrierMatch = 'ゆうパック';
+      // 自店舗で使っていない配送方法（例：西濃運輸は大阪門真店限定、幸浦は佐川急便・ゆうパックを使わない）が
+      // 復元されないようにする。店舗間でメモを融通する運用は取らない方針のため、該当時は拠点の既定の配送方法に
+      // 置き換えて警告する。
+      if(carrierMatch && !STORE.carriers.includes(carrierMatch)) {
+        sizeParseWarnings.push(`${carrierMatch}（この店舗では使っていない配送方法）が含まれていたため、${STORE.defaultCarrier}に置き換えました。配送方法とサイズを確認してください。`);
+        rest = STORE.defaultCarrier + rest.slice(carrierMatch.length);
+        carrierMatch = STORE.defaultCarrier;
       }
       if(carrierMatch) {
         document.querySelector(`input[name=carrier][value="${escAttr(carrierMatch)}"]`).checked = true;
@@ -3298,6 +3806,10 @@ function parsePastedMemo() {
             sizePart = sizeRest.slice(0, dimsM.index).trim();
           }
           document.getElementById('size-input').value = sizePart.replace(/サイズ$/,'');
+          // プルダウンに無いサイズ（例：佐川のみにある180）は空欄になるため、気づけるように警告する
+          if(sizePart && document.getElementById('size-input').value === '') {
+            sizeParseWarnings.push(`サイズ「${sizePart}」は現在の配送方法の選択肢にないため空欄にしました。サイズを選び直してください。`);
+          }
         }
         sizeMatched = true;
       }
@@ -3312,6 +3824,8 @@ function parsePastedMemo() {
 
   // 結果表示
   const warnings = [...sizeParseWarnings];
+  if(condWarn) warnings.unshift(condWarn);
+  if(rankWarn) warnings.unshift(rankWarn);
   if(!sizeMatched) warnings.push('サイズの復元に失敗しました');
   if(missingKeys.length) warnings.push(`メモに「${missingKeys.join('・')}」の行がありません`);
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
