@@ -1,0 +1,206 @@
+// 事故防止の仕組みのテスト（全拠点）
+//
+// なぜ必要か：統合で拠点ごとの分岐（配送方法の一覧・既定のモード・直接引取の三辺など）が増えた。
+// 既存の事故防止の仕組みが、新しく入った幸浦（?store=sachiura）を含むどの拠点でも効いているかを確かめる。
+//   1. 未登録の ?store= は石川小松として動かさず、店舗選択のトップページを出す
+//   2. syncUIOnLoad：ブラウザが選択状態だけ復元した（onchange が走らない）状態でも、表示が選択に合う
+//   3. 入力値の範囲チェック：範囲外・未入力は生成を止め、clearOutputsWithError で前の出力を残さない
+//   4. カテゴリを変えると外観・動作の自由記入が消える（同じカテゴリを押し直しても消えない）
+//   5. resetAll：何を入れた後でも、リセット後の生成結果が「開いた直後」と1文字も違わない
+//
+// 使い方：node tests/safety.test.js   （npm run test:safety）
+
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf-8');
+const STORES = ['ishikawa', 'osaka', 'sachiura'];
+
+async function load(query) {
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', e => errors.push(String(e.message || e)));
+  const dom = new JSDOM(HTML, { url: `https://example.test/${query}`, runScripts: 'dangerously', virtualConsole: vc });
+  dom.window.alert = () => {};
+  dom.window.confirm = () => true;
+  if (dom.window.document.readyState !== 'complete') {
+    await new Promise(res => dom.window.addEventListener('load', res));
+  }
+  const w = dom.window, d = w.document;
+  return {
+    w, d, errors,
+    $: sel => d.querySelector(sel),
+    $$: sel => [...d.querySelectorAll(sel)],
+    g: name => w.eval(name), // スクリプト内の let 変数（yahooHTML など）を読む
+    hidden: id => d.getElementById(id).classList.contains('hidden'),
+  };
+}
+
+let ok = 0, ng = 0;
+function check(label, cond, detail = '') {
+  if (cond) { ok++; }
+  else { ng++; console.error(`NG ${label}${detail ? `\n    ${detail}` : ''}`); }
+}
+
+// 画面の操作と同じ関数を呼ぶ部品
+function setCarrier(p, value) {
+  p.$$('input[name=carrier]').forEach(r => { r.checked = false; });
+  p.$(`input[name=carrier][value="${value}"]`).checked = true;
+  p.w.onCarrierChange();
+}
+function selCat(p, v) { p.w.selCat(p.$(`.cat-btn[data-v="${v}"]`)); }
+function selRank(p, v) { p.w.selRank(p.$(`.rank-${v}`)); }
+function setSize(p, preferred = '100') {
+  const el = p.$('#size-input');
+  if (el.tagName === 'SELECT') {
+    const vals = [...el.options].map(o => o.value).filter(Boolean);
+    el.value = vals.includes(preferred) ? preferred : vals[0];
+  } else el.value = preferred;
+}
+// 正常に生成できる状態を作って生成する（前の出力が残っている状況を作るため）
+function generateValid(p, store) {
+  setCarrier(p, p.g('STORE').defaultCarrier); setSize(p); p.w.generate();
+  return p.g('yahooHTML');
+}
+
+(async () => {
+  // ===== 1. 未登録の ?store= =====
+  for (const [q, label, expectWarn] of [['', 'パラメータなし', false], ['?store=yokohama', '未登録のキー', true], ['?store=ISHIKAWA2', '打ち間違い', true]]) {
+    const p = await load(q);
+    // トップページは style.display='flex' で出す（店舗が確定したときは出さない）
+    check(`トップページ：${label}で店舗選択を出す`, p.$('#landing-overlay').style.display === 'flex');
+    check(`トップページ：${label}の警告表示`, p.hidden('landing-warning') === !expectWarn, p.$('#landing-warning').textContent);
+    const tiles = p.$$('#landing-tiles > *').map(t => t.textContent);
+    check(`トップページ：${label}のタイルに全拠点`, ['石川小松店', '大阪門真店', 'ESR幸浦用'].every(n => tiles.includes(n)), tiles.join(', '));
+    p.w.close();
+  }
+  { // 表記ゆれ（大文字・前後の空白）は吸収する
+    const p = await load('?store=%20Sachiura%20');
+    check('?store= の表記ゆれを吸収（ Sachiura ）', p.$('#header-store-name').textContent === 'ESR幸浦用' && p.$('#landing-overlay').style.display !== 'flex');
+    p.w.close();
+  }
+
+  for (const store of STORES) {
+    const q = `?store=${store}`;
+    const tag = `[${store}]`;
+
+    { // 読込時のエラー
+      const p = await load(q);
+      check(`${tag} 読込時のエラーなし`, p.errors.length === 0, p.errors.join(' / '));
+      p.w.close();
+    }
+
+    // ===== 2. syncUIOnLoad =====
+    { // JITBOXが復元された（onchange なし）→ JITBOXの入力欄だけ見える
+      const p = await load(q);
+      p.$$('input[name=carrier]').forEach(r => { r.checked = r.value === 'JITBOX'; });
+      p.w.syncUIOnLoad();
+      check(`${tag} 復元：JITBOX → JITBOX欄を表示・通常サイズ欄を隠す`, !p.hidden('size-jitbox-area') && p.hidden('size-normal-area'));
+      p.w.close();
+    }
+    { // 直接引取のみが復元 → 三辺欄は見え、2台梱包は隠れてOFF
+      const p = await load(q);
+      p.$('#jitbox-double-chk').checked = true;
+      p.$$('input[name=carrier]').forEach(r => { r.checked = r.value === '直接引取のみ'; });
+      p.w.syncUIOnLoad();
+      check(`${tag} 復元：直接引取のみ → 三辺欄を表示・2台梱包を隠してOFF`,
+        !p.hidden('size-jitbox-area') && p.hidden('size-normal-area') && p.hidden('jitbox-double-option') && !p.$('#jitbox-double-chk').checked);
+      p.w.close();
+    }
+    { // 複数個口・三辺・重量のチェックだけ復元 → 入力欄が見える
+      const p = await load(q);
+      ['multi-chk', 'normal-dims-chk', 'weight-chk'].forEach(id => { p.$(`#${id}`).checked = true; });
+      p.w.syncUIOnLoad();
+      check(`${tag} 復元：複数個口・三辺・重量のチェック → 入力欄を表示`,
+        !p.hidden('multi-area') && !p.hidden('normal-dims-area') && !p.hidden('weight-input'));
+      p.w.close();
+    }
+
+    // ===== 3. 範囲チェックと clearOutputsWithError =====
+    const rangeCases = [
+      ['重量 0kg', p => { p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '0'; }],
+      ['重量 101kg', p => { p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '101'; }],
+      ['シンバルの直径が未入力', p => { selCat(p, 'cymbal'); }],
+      ['シンバルの直径 5cm', p => { selCat(p, 'cymbal'); p.$('#cymbal-diameter-input').value = '5'; }],
+      ['ドラムの直径 80cm', p => { selCat(p, 'drum'); p.$('#drum-diameter-chk').checked = true; p.w.toggleDrumDiameter(); p.$('#drum-diameter-input').value = '80'; }],
+      ['サイズ未入力', p => { p.$('#size-input').value = ''; }],
+    ];
+    if (store === 'osaka') rangeCases.push(['西濃のサイズ 300', p => { setCarrier(p, '西濃運輸'); p.$('#size-input').value = '300'; }]);
+    for (const [label, breakIt] of rangeCases) {
+      const p = await load(q);
+      const first = generateValid(p, store);
+      const hadItem = p.g('lastGeneratedItem') !== null;
+      breakIt(p);
+      p.w.generate();
+      check(`${tag} 範囲チェック：${label} → 生成を止めて前の出力を消す`,
+        first && hadItem && p.g('yahooHTML') === '' && p.g('internalTextCompact') === '' && p.g('lastGeneratedItem') === null
+          && p.$('#out-yahoo').textContent.startsWith('⚠') && p.$('#out-internal').textContent.startsWith('⚠'),
+        `出力：${p.$('#out-yahoo').textContent.slice(0, 60)}`);
+      p.w.close();
+    }
+
+    // ===== 4. カテゴリ切替で自由記入を消す =====
+    {
+      const p = await load(q);
+      selCat(p, 'audio');
+      p.$('#app-free-list .free-row input').value = '外観メモ';
+      p.$('#op-free-list .free-row input').value = '動作メモ';
+      selCat(p, 'audio'); // 同じカテゴリの押し直しでは消さない
+      check(`${tag} 同じカテゴリの押し直しでは自由記入を残す`, p.$('#app-free-list .free-row input').value === '外観メモ');
+      selCat(p, 'guitar');
+      const vals = p.$$('#app-free-list .free-row input, #op-free-list .free-row input').map(i => i.value);
+      check(`${tag} カテゴリ切替で外観・動作の自由記入を消す`, vals.every(v => v === ''), vals.join(','));
+      p.w.close();
+    }
+
+    // ===== 5. resetAll =====
+    {
+      // 開いた直後に生成した結果（基準）
+      const fresh = await load(q);
+      setSize(fresh); fresh.w.generate();
+      const want = { yahoo: fresh.g('yahooHTML'), memo: fresh.g('internalTextCompact') };
+      fresh.w.close();
+
+      // いろいろ入れて生成 → リセット → 同じ操作で生成
+      const p = await load(q);
+      selRank(p, 'G');
+      p.$$('input[name=condition]').forEach(r => { r.checked = r.value === '全体的に状態が悪い'; });
+      p.$$('.ach').slice(0, 2).forEach(c => { c.checked = true; });
+      p.$$('.och').slice(0, 1).forEach(c => { c.checked = true; });
+      p.$('#app-free-list .free-row input').value = '外観メモ';
+      p.$('#op-free-list .free-row input').value = '動作メモ';
+      p.$('#acc-free').value = '付属メモ';
+      p.$('#acc-photo').checked = false;
+      p.$('#mgmt-number-input').value = '3301234';
+      p.$('#yahoo-title-input').value = 'テスト商品';
+      p.w.selPattern && p.w.selPattern(p.$('#pattern-group .btn[data-v="C"]'));
+      p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims();
+      p.$('#normal-dim-h').value = '100';
+      p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '5';
+      setCarrier(p, 'JITBOX');
+      p.$('#jitbox-h').value = '500'; p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = '30';
+      p.$('#jitbox-double-chk').checked = true; p.w.toggleJitboxDouble(); p.$('#jitbox2-h').value = '400';
+      setCarrier(p, '直接引取のみ'); // 2台梱包の欄が隠れた状態でリセットする
+      p.w.generate();
+      p.w.resetAll();
+
+      const st = p.g('STORE');
+      check(`${tag} リセット：配送方法が拠点の既定に戻る`, p.$('input[name=carrier]:checked').value === st.defaultCarrier);
+      check(`${tag} リセット：通常サイズ欄を表示・JITBOX欄と2台梱包の入力を戻す`,
+        !p.hidden('size-normal-area') && p.hidden('size-jitbox-area') && !p.hidden('jitbox-double-option') && !p.$('#jitbox-double-chk').checked);
+      check(`${tag} リセット：管理番号・タイトル・出品パターンを戻す`,
+        p.$('#mgmt-number-input').value === '' && p.$('#yahoo-title-input').value === '' && p.g('currentPattern') === 'A');
+      check(`${tag} リセット：出力を消す`, p.g('yahooHTML') === '' && p.$('#out-yahoo').textContent.startsWith('←'));
+
+      setSize(p); p.w.generate();
+      const got = { yahoo: p.g('yahooHTML'), memo: p.g('internalTextCompact') };
+      check(`${tag} リセット後の生成が「開いた直後」と同じ（ヤフオクHTML）`, got.yahoo === want.yahoo && !!want.yahoo);
+      check(`${tag} リセット後の生成が「開いた直後」と同じ（自社記録メモ）`, got.memo === want.memo, `\n      開いた直後：${want.memo.split('\n')[0]}\n      リセット後：${got.memo.split('\n')[0]}`);
+      p.w.close();
+    }
+  }
+
+  console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);
+  process.exit(ng ? 1 : 0);
+})();

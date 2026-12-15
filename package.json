@@ -6,7 +6,9 @@
     "test": "node tests/generator.test.js",
     "snapshot": "node tests/snapshot.js",
     "snapshot:check": "node tests/snapshot.js --check",
-    "test:memo": "node tests/memo-roundtrip.js"
+    "test:memo": "node tests/memo-roundtrip.js",
+    "test:safety": "node tests/safety.test.js",
+    "test:all": "node tests/generator.test.js && node tests/snapshot.js --check && node tests/memo-roundtrip.js && node tests/safety.test.js"
   },
   "devDependencies": {
     "jsdom": "^31.3.0"
