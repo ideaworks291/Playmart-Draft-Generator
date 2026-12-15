@@ -1,7 +1,7 @@
 # 進捗メモ（通常版と幸浦版の統合）
 
 - 作業ブランチ：`feature/unify`（`main`＝公開中のツールには触れない）
-- 最終更新：2026-12-15
+- 最終更新：2026-12-15（手順1まで完了）
 - 決定事項・文言の差分：`docs/wording-diff.md`
 
 ## 計画（手順）
@@ -9,7 +9,7 @@
 | # | 手順 | 状態 |
 |---|---|---|
 | 0 | ブランチ作成、差分一覧のコミット、CLAUDE.md に「作業を始める前の確認」 | ✅ 済 |
-| 1 | 統合前の基準出力を `tests/snapshots/` に保存（通常版：石川小松・大阪門真／幸浦版：legacy・新ランク） | ⏳ Node.js の導入待ち（スクリプト `tests/snapshot.js` は作成済み・未実行） |
+| 1 | 統合前の基準出力を `tests/snapshots/` に保存（通常版：石川小松・大阪門真／幸浦版：legacy・新ランク） | ✅ 済（212ファイル。再実行で212件すべて一致を確認） |
 | 2 | `STORES`（拠点マスタ相当）と `WORDING`（文言マスタ相当）に整理。出力は1文字も変えない（`--check` で確認） | 未着手 |
 | 3 | 幸浦を `STORES.sachiura` として追加し、幸浦版だけの仕組みを移す。`?store=sachiura` の出力が幸浦版と一致すること（`--check --unified`） | 未着手 |
 | 4 | 決定事項を反映（骨格は幸浦版、B-11・B-14 は通常版から、設定値：コンビニ決済／B-12／B-13）。拠点で変わりうる案内文も `STORES` 側へ。未確認の値に印を付け、`docs/` に拠点別の「確認が必要な項目一覧」を出す | 未着手 |
@@ -27,11 +27,20 @@
 ## 今の状態
 - `generator.test.js` は、ファイル冒頭の説明（`node tests/generator.test.js`）に合わせて `tests/` に移した（読み込むパスが `tests/` から見た `../index.html` になっているため）
 - `test_all.txt` はテストのコード（中身は `test_all.js`）だが、拡張子が .txt のため動かせない状態。扱いは未決（そのまま残している）
-- Node.js はまだ入っていない（インストール手順はアキヒロに案内済み）
+- 会社PCに Node.js v26.15.0（npm 11.21.3）を導入済み。jsdom 31.3.0 を `devDependencies` に追加（`package-lock.json` もコミット済み）
+- `npm test`（generator.test.js）：9/9 合格
+- 基準出力：`tests/snapshots/<対象>/<ケース>.html`（ヤフオクHTML）と `.memo.txt`（自社記録メモ 新4行＋旧9行）
+  - 対象：ishikawa 34ケース／osaka 35ケース／sachiura 32ケース／sachiura-newrank 5ケース
+  - ケース：ランク別、カテゴリ別（全17）、配送方法別、三辺＋重量、複数個口、G/Jの入力あり、動確不要、付属品
+- 改行コードの違いで照合が全件不一致になるのを防ぐため、`.gitattributes` で `tests/snapshots/` をLF固定にした
+
+## よく使うコマンド
+- `npm test` … generator.test.js を実行
+- `npm run snapshot:check` … 基準出力と照合（統合前のファイル同士）
+- `node tests/snapshot.js --check --unified` … 統合版 index.html を統合前の基準出力と照合（手順2・3で使う）
+- `npm run snapshot` … 基準出力を作り直す（**意図して出力を変えたときだけ**使う。手順4以降）
 
 ## 次の手順
-1. Node.js を入れたら `node -v` で確認する
-2. `npm install --save-dev jsdom` でテスト用の部品を入れる（`node_modules/` はリポジトリに入れない）
-3. `npm test`（generator.test.js）を実行し、結果を確認する
-4. `npm run snapshot` で基準出力を保存し、中身を確認してコミットする（手順1の完了）
-5. 手順2（STORES／WORDING への整理）に着手する
+1. 手順2に着手：`STORE_CONFIGS` → `STORES`、文章に直接書いてある文言 → `WORDING` に整理（index.html のみ）
+2. `node tests/snapshot.js --check --only=ishikawa` と `--only=osaka` で、出力が1文字も変わっていないことを確かめる
+3. `npm test` も合格することを確かめてコミットし、このファイルを更新する
