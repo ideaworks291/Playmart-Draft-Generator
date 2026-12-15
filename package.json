@@ -1,0 +1,10 @@
+{
+  "name": "playmart-draft-generator",
+  "private": true,
+  "description": "PLAYMART ヤフオク出品下書きジェネレーターのテスト用設定（ツール本体は単体HTMLで、npmは使わない）",
+  "scripts": {
+    "test": "node tests/generator.test.js",
+    "snapshot": "node tests/snapshot.js",
+    "snapshot:check": "node tests/snapshot.js --check"
+  }
+}
