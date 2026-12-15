@@ -84,6 +84,9 @@ select:focus{outline:none;border-color:#951327}
 .sub-section{margin-top:12px;padding-top:12px;border-top:0.5px solid #eee}
 .sub-title{font-size:12px;color:#555;margin-bottom:8px;font-weight:500}
 .carrier-label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;padding:6px 10px;border-radius:6px;border:1.5px solid transparent;transition:all .15s}
+/* 拠点で使わない配送方法を隠すための指定。上の .carrier-label{display:flex} が後ろにあるため .hidden だけでは負けて表示されていた
+   （統合前の通常版でも石川小松に西濃運輸が出ていた）。選べてしまうと他拠点の配送方法で出品する事故につながるため、より強い指定で隠す */
+.carrier-label.hidden{display:none}
 .carrier-label.yupack.selected{background:#fff0f0;border-color:#e53935;color:#c62828;font-weight:500}
 .carrier-label.sagawa.selected{background:#e8f0fe;border-color:#1a73e8;color:#1558b0;font-weight:500}
 .carrier-label.yamato.selected{background:#fffbe6;border-color:#f2b705;color:#8a6d00;font-weight:500}
@@ -127,7 +130,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.08.19</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">

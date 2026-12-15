@@ -88,6 +88,13 @@ function generateValid(p, store) {
     { // 読込時のエラー
       const p = await load(q);
       check(`${tag} 読込時のエラーなし`, p.errors.length === 0, p.errors.join(' / '));
+      // 拠点で使わない配送方法は「実際に画面から消えている」こと（class だけでなく計算後の display で見る）。
+      // CSSの順番で .hidden が負け、幸浦に西濃・ゆうパックが出ていた不具合（2026-12-16 プレビューで発見）の再発防止
+      const shown = p.$$('#carrier-group input[name=carrier]')
+        .filter(r => p.w.getComputedStyle(r.closest('label')).display !== 'none').map(r => r.value);
+      const want = p.g('STORE').carriers;
+      check(`${tag} 画面に出る配送方法が拠点の設定どおり`, shown.length === want.length && want.every(v => shown.includes(v)),
+        `画面：${shown.join(',')} ／ 設定：${want.join(',')}`);
       p.w.close();
     }
 
