@@ -6,5 +6,8 @@
     "test": "node tests/generator.test.js",
     "snapshot": "node tests/snapshot.js",
     "snapshot:check": "node tests/snapshot.js --check"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
   }
 }
