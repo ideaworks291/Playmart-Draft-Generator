@@ -87,6 +87,11 @@ select:focus{outline:none;border-color:#951327}
 /* 拠点で使わない配送方法を隠すための指定。上の .carrier-label{display:flex} が後ろにあるため .hidden だけでは負けて表示されていた
    （統合前の通常版でも石川小松に西濃運輸が出ていた）。選べてしまうと他拠点の配送方法で出品する事故につながるため、より強い指定で隠す */
 .carrier-label.hidden{display:none}
+/* 弦高の入力欄。以前は style 属性に display:flex を直書きしていたため .hidden が効かず、
+   「弦高を記載する」のチェックを外しても入力欄が出たままだった（出力には入らないが、入れたのに出ないと戸惑う）。
+   並べ方はここで指定し、.hidden のときは確実に隠す */
+#string-height-input-area{display:flex}
+#string-height-input-area.hidden{display:none}
 .carrier-label.yupack.selected{background:#fff0f0;border-color:#e53935;color:#c62828;font-weight:500}
 .carrier-label.sagawa.selected{background:#e8f0fe;border-color:#1a73e8;color:#1558b0;font-weight:500}
 .carrier-label.yamato.selected{background:#fffbe6;border-color:#f2b705;color:#8a6d00;font-weight:500}
@@ -130,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify-uifix</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -240,7 +245,8 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <!-- 外観 -->
 <div class="card">
   <div class="card-title">外観</div>
-  <div class="lbl">固定文：多少の傷や汚れ等、使用感・経年感が見受けられる外観となります。</div>
+  <!-- 中身はランクに合わせて updateRankNotes() が入れる（出力の「◆外観◆」1行目と同じ文を見せるため） -->
+  <div class="lbl" id="app-fixed-note"></div>
   <div id="guitar-type-area" class="sub-section hidden" style="padding-bottom:12px;margin-bottom:12px;border-bottom:0.5px solid #eee">
     <span class="lbl">ギター種別</span>
     <div class="radio-group" id="guitar-type-group">
@@ -252,7 +258,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px">
       <input type="checkbox" id="string-height-chk" onchange="toggleStringHeight()"> 弦高を記載する
     </label>
-    <div id="string-height-input-area" class="hidden" style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap">
+    <div id="string-height-input-area" class="hidden" style="margin-top:8px;gap:10px;flex-wrap:wrap">
       <div>
         <div style="font-size:11px;color:#888;margin-bottom:2px">1弦（高音側）mm</div>
         <input type="text" id="string-height-1-input" placeholder="例：1.5" style="width:90px">
@@ -1165,6 +1171,18 @@ ${!STORE.jitboxVehicle ? '' : `・お届けは${STORE.jitboxVehicle}となりま
 ・離島や山岳地域など、エリアによっては配送不可の場合がございます。`,
 };
 
+// ランクの説明（ランク欄）と、外観欄の「固定文」の見本をまとめて更新する。
+// 外観の固定文は出力の「◆外観◆」1行目と同じ式（ランク専用の appLead → なければ共通文）で作る。
+// 以前は画面に手書きの古い文が残っていて、手順4で出力を変えた後も画面だけ旧文言のままだったため、出力と同じ所から取る
+function updateRankNotes(rank) {
+  const info = RANK_INFO[rank];
+  if(!info) return;
+  document.getElementById('rank-note').textContent = info.note;
+  document.getElementById('app-fixed-note').textContent = '固定文：' + (info.appLead || WORDING.appearanceLeadDefault);
+}
+// ランクボタンの生成（buildRankButtons）は WORDING より前に動くため、外観の固定文はここで初めて入れる
+updateRankNotes(DEFAULT_RANK);
+
 // 組み立て済みの文（WORDING の中では他の項目を参照できないため、定義の後で組み立てる）
 // 注意事項：共通部分＋拠点の設定（questionPolicy）に応じた質問対応の行
 WORDING.notes = WORDING.notesBase + WORDING.notesQuestion[STORE.questionPolicy];
@@ -1598,7 +1616,7 @@ function selRank(btn) {
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   currentRank = btn.dataset.v;
-  document.getElementById('rank-note').textContent = RANK_INFO[currentRank].note;
+  updateRankNotes(currentRank);
   buildOpBase();
   buildConditionOptions(); // 状態の選択肢はランクごとに違うため作り直す
   if(currentCat === 'cymbal') buildChks();
@@ -2952,7 +2970,7 @@ function resetAll() {
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
   document.querySelector('.rank-' + DEFAULT_RANK).classList.add('active');
   currentRank = DEFAULT_RANK;
-  document.getElementById('rank-note').textContent = RANK_INFO[DEFAULT_RANK].note;
+  updateRankNotes(DEFAULT_RANK);
 
   buildConditionOptions(); // 既定ランクの選択肢に作り直す（前の商品のランクの選択肢を残さない）
   const defaultCond = document.querySelector(`input[name=condition][value="${CONDITION_DEFAULT}"]`);
@@ -3285,7 +3303,7 @@ function parsePastedMemo() {
   if(rankNotInScheme) { rankWarn = `ランク「${rank}」は現在のランク体系にないため、既定（${DEFAULT_RANK}）にしました`; rank = DEFAULT_RANK; }
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.toggle('active', b.dataset.v===rank));
   currentRank = rank;
-  if(RANK_INFO[rank]) document.getElementById('rank-note').textContent = RANK_INFO[rank].note;
+  updateRankNotes(rank); // 体系に無いランクなら何もしない（以前の if(RANK_INFO[rank]) と同じ）
   buildConditionOptions(); // ランクに応じた状態選択肢に作り直してから復元する
 
   buildChks(); // カテゴリ・ランクに応じて選択肢再構築

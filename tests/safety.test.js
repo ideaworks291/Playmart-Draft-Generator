@@ -97,6 +97,38 @@ function generateValid(p, store) {
         `画面：${shown.join(',')} ／ 設定：${want.join(',')}`);
       p.w.close();
     }
+    { // 外観欄の「固定文」の見本が、どのランクでも実際の出力（◆外観◆の1行目）と同じ文であること。
+      // 画面だけ旧文言のまま残っていた（2026-12-16 発見）ため、全ランクで出力と突き合わせる
+      for (const ranks of ['', '&ranks=new']) {
+        const p = await load(q + ranks);
+        const bad = [];
+        const check1 = (rank, when) => {
+          const note = p.$('#app-fixed-note').textContent;
+          const lead = note.replace(/^固定文：/, '');
+          setCarrier(p, p.g('STORE').defaultCarrier); setSize(p); p.w.generate();
+          if (!note.startsWith('固定文：') || !lead || !p.g('yahooHTML').includes(`${lead}<BR>`)) bad.push(`${rank}（${when}）：${note}`);
+        };
+        check1(p.g('currentRank'), '開いた直後');
+        for (const btn of p.$$('#rank-main .btn, .btn-rare')) { selRank(p, btn.dataset.v); check1(btn.dataset.v, 'ランク切替'); }
+        p.w.resetAll(); check1(p.g('currentRank'), 'リセット後');
+        check(`${tag}${ranks} 外観の固定文の見本が出力と同じ（全ランク・リセット後も）`, bad.length === 0, bad.join(' / '));
+        p.w.close();
+      }
+    }
+    { // 弦高の入力欄：チェックに合わせて本当に出たり消えたりすること（style の display:flex で .hidden が効かなかった不具合の再発防止）
+      const p = await load(q);
+      selCat(p, 'guitar');
+      const disp = () => p.w.getComputedStyle(p.$('#string-height-input-area')).display;
+      const onAtFirst = p.$('#string-height-chk').checked && disp() !== 'none';
+      p.$('#string-height-chk').checked = false; p.w.toggleStringHeight();
+      const offHidden = disp() === 'none';
+      p.$('#string-height-chk').checked = true; p.w.toggleStringHeight();
+      check(`${tag} 弦高：チェックを外すと入力欄が消え、付けると出る`, onAtFirst && offHidden && disp() !== 'none');
+      // 画面全体でも、.hidden が付いているのに表示されている部品が無いこと（同じ種類の不具合の見落とし防止）
+      const leaks = p.$$('.hidden').filter(e => p.w.getComputedStyle(e).display !== 'none').map(e => e.id || e.className);
+      check(`${tag} .hidden なのに表示されている部品が無い`, leaks.length === 0, leaks.join(', '));
+      p.w.close();
+    }
 
     // ===== 2. syncUIOnLoad =====
     { // JITBOXが復元された（onchange なし）→ JITBOXの入力欄だけ見える
