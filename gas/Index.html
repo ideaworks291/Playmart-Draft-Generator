@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-masters</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-ledger</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -211,6 +211,11 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       <div class="lbl" style="margin-bottom:4px">タイトル</div>
       <input type="text" id="yahoo-title-input" placeholder="商品タイトルをここに貼り付けてください" style="width:100%">
     </div>
+  </div>
+  <!-- 見立価格：GAS版（商品台帳あり）でだけ出す。集計の「見込み金額」に使う。説明文・メモ・CSVには出さない -->
+  <div id="estimate-price-area" class="hidden" style="margin-bottom:12px">
+    <div class="lbl" style="margin-bottom:4px">見立価格（円・任意。集計の見込み金額に使う）</div>
+    <input type="text" id="estimate-price-input" inputmode="numeric" placeholder="例：15000" maxlength="12" style="width:160px">
   </div>
   <div>
     <div class="lbl" style="margin-bottom:4px">出品パターン</div>
@@ -539,9 +544,20 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <div class="container" id="confirmed-list-container">
 <div class="card" id="confirmed-list-card">
   <div class="card-title">確定商品リスト（CSV出力用）</div>
-  <div class="lbl" style="margin-bottom:10px">上の「生成」ボタンで内容を作成した後、この商品で確定する場合は下のボタンでリストに追加してください。ページを閉じる・再読み込みするとリストは消えるのでご注意ください。</div>
+  <div class="lbl" id="confirmed-list-note" style="margin-bottom:10px">上の「生成」ボタンで内容を作成した後、この商品で確定する場合は下のボタンでリストに追加してください。ページを閉じる・再読み込みするとリストは消えるのでご注意ください。</div>
   <div class="action-row" style="margin-bottom:12px">
-    <button type="button" class="copy-btn" onclick="addToConfirmedList()">＋ この商品をリストに追加</button>
+    <button type="button" class="copy-btn" id="confirmed-add-btn" onclick="addToConfirmedList()">＋ この商品をリストに追加</button>
+    <button type="button" class="copy-btn hidden" id="ledger-refresh-btn" style="background:#999" onclick="ledgerRefresh()">台帳から読み直す</button>
+  </div>
+  <!-- 以下3つはGAS版（商品台帳あり）でだけ使う -->
+  <div id="ledger-status" class="hidden" style="font-size:12px;color:#666;margin-bottom:8px"></div>
+  <div id="ledger-pending" class="hidden" style="font-size:13px;color:#c00;font-weight:bold;margin-bottom:10px">
+    台帳に保存できていない商品が <span id="ledger-pending-count">0</span> 件あります（<span id="ledger-pending-numbers"></span>）。
+    <button type="button" class="copy-btn" style="margin-left:6px" onclick="ledgerResendPending()">もう一度保存する</button>
+  </div>
+  <div id="ledger-redownload" class="hidden" style="font-size:12px;margin-bottom:10px">
+    前回のCSV（<span id="ledger-redownload-info"></span>）がうまく保存できなかったときは：
+    <button type="button" class="copy-btn" style="background:#999" onclick="ledgerRedownload()">同じCSVをもう一度ダウンロード</button>
   </div>
   <div id="confirmed-list-empty" style="font-size:13px;color:#999">まだ追加された商品はありません。</div>
   <div id="confirmed-list-table-wrap" class="hidden">
@@ -552,6 +568,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
           <th style="padding:6px 4px">タイトル</th>
           <th style="padding:6px 4px">ランク</th>
           <th style="padding:6px 4px">パターン</th>
+          <th style="padding:6px 4px" class="hidden" id="confirmed-col-by">登録者</th>
           <th style="padding:6px 4px"></th>
         </tr>
       </thead>
@@ -569,8 +586,8 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       </select>
     </div>
     <div class="action-row" style="margin-top:12px">
-      <button type="button" class="copy-btn btn-yahoo" onclick="downloadConfirmedCsv()">確定商品リストをCSVダウンロード（<span id="confirmed-count">0</span>件）</button>
-      <button type="button" class="copy-btn" style="background:#999" onclick="clearConfirmedList()">リストを全消去</button>
+      <button type="button" class="copy-btn btn-yahoo" id="confirmed-download-btn" onclick="downloadConfirmedCsv()">確定商品リストをCSVダウンロード（<span id="confirmed-count">0</span>件）</button>
+      <button type="button" class="copy-btn" id="confirmed-clear-btn" style="background:#999" onclick="clearConfirmedList()">リストを全消去</button>
     </div>
   </div>
 </div>
@@ -2754,6 +2771,9 @@ function generate() {
     mgmtNumber, title: yahooTitleInput, rank, yahooState, pattern: currentPattern,
     shippingSize: csvShippingSize, description: yahooHTML,
     shippingGroup: resolveShippingGroup(carrier, multiChk),
+    // 以下は商品台帳（GAS版）に残すための項目。CSVの列には使わない
+    category: catLabelForMemo, carrier, startPrice: PATTERN_INFO[currentPattern].price,
+    memo: internalTextCompact,
   };
 }
 
@@ -2804,6 +2824,10 @@ function copyYahoo() {
 // ===== 確定商品リストの永続化（F5誤操作・タブ閉じ対策） =====
 // 店舗ごとに別キーで保存する（店舗切替時に他店データが混ざらないように）
 const CONFIRMED_ITEMS_STORAGE_KEY = `playmart_yahoo_confirmed_items_${CURRENT_STORE_KEY}`;
+// GAS版（商品台帳あり）か。GASから台帳を使う指示があり、google.script.run（GASのページでだけある）が使えるときだけ。
+// GitHub Pages版ではどちらも無いため、これまでどおりブラウザ内保存で動く
+const LEDGER_ENABLED = !!(PAGE_ENV.ledger && window.google && window.google.script && window.google.script.run);
+const LEDGER_PENDING_STORAGE_KEY = `playmart_ledger_pending_${CURRENT_STORE_KEY}`;
 
 function saveConfirmedItemsToStorage() {
   try {
@@ -2907,6 +2931,7 @@ function addToConfirmedList() {
     document.getElementById('yahoo-title-input').focus();
     return;
   }
+  if(LEDGER_ENABLED) { ledgerAdd({...lastGeneratedItem}); return; } // GAS版：台帳に保存（重複確認も台帳で行う）
   const dupIdx = confirmedItems.findIndex(it => it.mgmtNumber === lastGeneratedItem.mgmtNumber);
   if(dupIdx !== -1) {
     if(!confirm(`管理番号「${lastGeneratedItem.mgmtNumber}」は既にリストにあります。内容を上書きしますか？`)) return;
@@ -2919,6 +2944,7 @@ function addToConfirmedList() {
 }
 
 function removeConfirmedItem(idx) {
+  if(LEDGER_ENABLED) { ledgerCancelItem(idx); return; }
   if(!confirm(`管理番号「${confirmedItems[idx].mgmtNumber}」をリストから削除しますか？`)) return;
   confirmedItems.splice(idx, 1);
   saveConfirmedItemsToStorage();
@@ -2952,14 +2978,21 @@ function renderConfirmedList() {
       <td style="padding:6px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(it.title)}</td>
       <td style="padding:6px 4px">${escHtml(it.rank)}</td>
       <td style="padding:6px 4px">${escHtml(it.pattern)}</td>
+      ${LEDGER_ENABLED ? `<td style="padding:6px 4px">${escHtml(shortUserName(it.createdBy))}</td>` : ''}
       <td style="padding:6px 4px"><button type="button" onclick="removeConfirmedItem(${idx})" style="color:#c00;background:none;border:none;cursor:pointer;font-size:13px">削除</button></td>
     </tr>`).join('');
 }
 
 function downloadConfirmedCsv() {
   if(!confirmedItems.length) return;
+  if(LEDGER_ENABLED) { ledgerExportCsv(); return; } // GAS版：台帳で「CSV出力済」にしてから出す
+  downloadCsvForItems(confirmedItems);
+}
+
+// CSVファイルを作ってダウンロードさせる。ブラウザ保存版・台帳版の両方がここを通る（CSVの作り方を1か所にするため）
+function downloadCsvForItems(items) {
   const bulkPeriod = document.getElementById('bulk-period-select').value;
-  const lines = [CSV_COLUMNS, ...confirmedItems.map(it => buildCsvRowObj(it, bulkPeriod))];
+  const lines = [CSV_COLUMNS, ...items.map(it => buildCsvRowObj(it, bulkPeriod))];
   const csvText = lines.map(row => row.map(csvEscapeField).join(',')).join('\r\n');
 
   let bytes;
@@ -2985,6 +3018,203 @@ function downloadConfirmedCsv() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+// ===== 商品台帳（GAS版のみ。サーバー側は gas/Ledger.gs、設計は docs/ledger-design.md） =====
+// 確定リスト＝台帳の「下書き済」の行（この拠点の全員分）。画面の confirmedItems は台帳から読んだ写し。
+let ledgerBusy = false;      // 保存・出力の途中に二度押しされて二重に動かないように
+let ledgerLastExportId = ''; // 「同じCSVをもう一度ダウンロード」用
+
+function callLedger(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+  });
+}
+// メールの @ より前だけを出す（画面が狭いため。誰か分かれば足りる）
+function shortUserName(email) { return String(email || '').split('@')[0]; }
+function ledgerTime(t) { return String(t || '').slice(0, 16); } // 秒以下は出さない
+function ledgerErrorText(e) { return (e && e.message) ? e.message : String(e); }
+
+function setLedgerStatus(msg) {
+  const el = document.getElementById('ledger-status');
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+}
+function setLedgerBusy(on, msg) {
+  ledgerBusy = on;
+  ['confirmed-add-btn', 'confirmed-download-btn', 'ledger-refresh-btn'].forEach(id => { document.getElementById(id).disabled = on; });
+  if(msg) setLedgerStatus(msg);
+}
+
+// 見立価格：空欄か、0〜999,999,999 の整数。カンマ・円・全角数字は受け付けて直す。おかしければ null
+function normalizeEstimatePrice(raw) {
+  const s = String(raw || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円\s]/g, '');
+  if(s === '') return '';
+  if(!/^\d{1,9}$/.test(s)) return null;
+  return String(Number(s));
+}
+
+function setupLedgerUI() {
+  document.getElementById('confirmed-list-note').textContent =
+    '上の「生成」ボタンで内容を作成した後、下のボタンでリストに追加してください。リストはスプレッドシートの商品台帳に保存され、この拠点の全員で共有されます。CSVを出した商品は「CSV出力済」になり、リストから外れます。';
+  document.getElementById('estimate-price-area').classList.remove('hidden');
+  document.getElementById('ledger-refresh-btn').classList.remove('hidden');
+  document.getElementById('confirmed-col-by').classList.remove('hidden');
+  // 共有リストを1回で全部消すと、他の人が追加した分まで消えてしまうため、GAS版では出さない（1件ずつ外す）
+  document.getElementById('confirmed-clear-btn').classList.add('hidden');
+  // 別のタブ・アプリから戻ってきたとき、他の人の追加・出力を反映する
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !ledgerBusy) ledgerRefresh(); });
+  renderLedgerPending();
+}
+
+async function ledgerRefresh(doneMsg) {
+  try {
+    const res = await callLedger('ledgerList', CURRENT_STORE_KEY);
+    confirmedItems = res.items || [];
+    renderConfirmedList();
+    setLedgerStatus(`${doneMsg ? doneMsg + '。' : ''}台帳から読み込みました（${ledgerTime(res.now).slice(11)}時点・${confirmedItems.length}件）`);
+  } catch(e) {
+    setLedgerStatus(`⚠ 台帳を読み込めませんでした：${ledgerErrorText(e)}（「台帳から読み直す」でもう一度）`);
+  }
+}
+
+// 1件を台帳に保存する。保存できたら true。同じ管理番号があれば、登録者・日時・状態を見せて上書きするか聞く
+async function ledgerSaveItem(item) {
+  let res = await callLedger('ledgerSave', item, {overwrite: false});
+  if(res.conflict) {
+    const c = res.conflict;
+    const where = c.store === CURRENT_STORE_KEY ? '' : `（拠点：${(STORES[c.store] && STORES[c.store].shortName) || c.store}）`;
+    const again = c.status === 'CSV出力済' ? '\n上書きすると「下書き済」に戻り、次のCSVにもう一度入ります（前のCSVをアップロード済みなら二重出品になるので注意）。' : '';
+    const msg = `管理番号「${item.mgmtNumber}」は ${shortUserName(c.createdBy)} さんが ${ledgerTime(c.createdAt)} に登録済みです${where}。\n状態：${c.status}／最終更新：${shortUserName(c.updatedBy)} さん ${ledgerTime(c.updatedAt)}${again}\n\n内容を上書きしますか？`;
+    if(!confirm(msg)) { setLedgerStatus(`「${item.mgmtNumber}」は上書きせずにやめました`); return false; }
+    res = await callLedger('ledgerSave', item, {overwrite: true});
+  }
+  if(res.refused) { alert(res.refused); return false; }
+  return !!res.ok;
+}
+
+async function ledgerAdd(item) {
+  if(ledgerBusy) return;
+  const est = normalizeEstimatePrice(document.getElementById('estimate-price-input').value);
+  if(est === null) {
+    alert('見立価格は数字だけで入力してください（例：15000）。空欄でも追加できます。');
+    document.getElementById('estimate-price-input').focus();
+    return;
+  }
+  item.estimatePrice = est;
+  item.store = CURRENT_STORE_KEY;
+  setLedgerBusy(true, `「${item.mgmtNumber}」を台帳に保存しています…`);
+  try {
+    const saved = await ledgerSaveItem(item);
+    if(saved) {
+      removeLedgerPending(item.mgmtNumber);
+      await ledgerRefresh(`「${item.mgmtNumber}」を台帳に保存しました`);
+    }
+  } catch(e) {
+    // 通信が切れた等。入力した内容を失わないよう、ブラウザに残して「もう一度保存する」を出す
+    addLedgerPending(item);
+    setLedgerStatus('');
+    alert(`台帳に保存できませんでした：${ledgerErrorText(e)}\n入力した内容はこのブラウザに残しました。通信を確かめて、赤字の「もう一度保存する」を押してください。`);
+  } finally {
+    setLedgerBusy(false);
+  }
+}
+
+// ----- 保存できなかった商品（このブラウザに一時保存） -----
+function getLedgerPending() {
+  try { return JSON.parse(localStorage.getItem(LEDGER_PENDING_STORAGE_KEY) || '[]'); } catch(e) { return []; }
+}
+function setLedgerPending(list) {
+  try { localStorage.setItem(LEDGER_PENDING_STORAGE_KEY, JSON.stringify(list)); }
+  catch(e) { alert('保存できなかった商品をブラウザにも残せませんでした（容量の上限の可能性）。この商品は入力し直しが必要になることがあります。'); }
+  renderLedgerPending();
+}
+function addLedgerPending(item) { setLedgerPending([...getLedgerPending().filter(p => p.mgmtNumber !== item.mgmtNumber), item]); }
+function removeLedgerPending(no) {
+  const list = getLedgerPending();
+  if(list.some(p => p.mgmtNumber === no)) setLedgerPending(list.filter(p => p.mgmtNumber !== no));
+}
+function renderLedgerPending() {
+  const list = getLedgerPending();
+  document.getElementById('ledger-pending').classList.toggle('hidden', !list.length);
+  document.getElementById('ledger-pending-count').textContent = list.length;
+  document.getElementById('ledger-pending-numbers').textContent = list.map(p => p.mgmtNumber).join('、');
+}
+async function ledgerResendPending() {
+  if(ledgerBusy) return;
+  const list = getLedgerPending();
+  if(!list.length) return;
+  setLedgerBusy(true, `保存できていなかった ${list.length} 件を台帳に保存しています…`);
+  let done = 0;
+  try {
+    for(const item of list) {
+      if(await ledgerSaveItem(item)) { removeLedgerPending(item.mgmtNumber); done++; }
+    }
+  } catch(e) {
+    alert(`まだ台帳に保存できません：${ledgerErrorText(e)}\n残りはこのブラウザに残しています。`);
+  } finally {
+    setLedgerBusy(false);
+  }
+  await ledgerRefresh(`${done} 件を台帳に保存しました`);
+}
+
+async function ledgerCancelItem(idx) {
+  if(ledgerBusy) return;
+  const it = confirmedItems[idx];
+  if(!confirm(`管理番号「${it.mgmtNumber}」をリストから外しますか？\n（台帳では「取消」になり、行は残ります。必要になったら同じ管理番号でもう一度追加できます）`)) return;
+  setLedgerBusy(true, `「${it.mgmtNumber}」をリストから外しています…`);
+  try {
+    const res = await callLedger('ledgerCancel', it.mgmtNumber, it.updatedAt);
+    if(res.conflict) alert(`「${it.mgmtNumber}」は ${shortUserName(res.conflict.updatedBy)} さんが ${ledgerTime(res.conflict.updatedAt)} に内容を直しています。読み直しますので、内容を確かめてからもう一度操作してください。`);
+    else if(res.refused) alert(res.refused);
+    await ledgerRefresh(res.ok ? `「${it.mgmtNumber}」をリストから外しました` : '');
+  } catch(e) {
+    alert(`台帳を更新できませんでした：${ledgerErrorText(e)}`);
+  } finally {
+    setLedgerBusy(false);
+  }
+}
+
+// CSVを出す：台帳で、画面に出ている行を「CSV出力済」にしてから、その内容でCSVを作る。
+// 先に台帳を更新するのは、2人がほぼ同時に押しても同じ商品が2つのCSVに入らない（二重出品しない）ようにするため
+async function ledgerExportCsv() {
+  if(ledgerBusy) return;
+  setLedgerBusy(true, 'CSVに出す商品を台帳で確定しています…');
+  try {
+    const expected = confirmedItems.map(it => ({mgmtNumber: it.mgmtNumber, updatedAt: it.updatedAt}));
+    const res = await callLedger('ledgerExport', CURRENT_STORE_KEY, expected);
+    if(res.items.length) {
+      downloadCsvForItems(res.items);
+      ledgerLastExportId = res.exportId;
+      document.getElementById('ledger-redownload-info').textContent = `${res.items.length}件・${res.exportId}`;
+      document.getElementById('ledger-redownload').classList.remove('hidden');
+    }
+    if(res.skipped.length) {
+      alert(`次の商品はCSVに入れませんでした（リストを読み直します）：\n${res.skipped.map(s => `・${s.mgmtNumber}：${s.reason}`).join('\n')}`);
+    } else if(!res.items.length) {
+      alert('CSVに出せる商品がありませんでした。リストを読み直します。');
+    }
+    await ledgerRefresh(res.items.length ? `${res.items.length}件をCSVに出し、台帳を「CSV出力済」にしました` : '');
+  } catch(e) {
+    alert(`CSVを出せませんでした（台帳は変わっていないか、途中までです）：${ledgerErrorText(e)}\n「台帳から読み直す」で状態を確かめてください。`);
+  } finally {
+    setLedgerBusy(false);
+  }
+}
+
+async function ledgerRedownload() {
+  if(ledgerBusy || !ledgerLastExportId) return;
+  setLedgerBusy(true, '前回のCSVを作り直しています…');
+  try {
+    const res = await callLedger('ledgerExportBatch', ledgerLastExportId);
+    if(res.items.length) downloadCsvForItems(res.items);
+    else alert('前回のCSVの商品が台帳に見つかりませんでした。');
+    setLedgerStatus(`前回のCSV（${res.items.length}件）をもう一度ダウンロードしました`);
+  } catch(e) {
+    alert(`作り直せませんでした：${ledgerErrorText(e)}`);
+  } finally {
+    setLedgerBusy(false);
+  }
 }
 
 // ===== ヤフオクHTMLのプレビュー =====
@@ -3166,6 +3396,7 @@ function resetAll() {
   // ここには存在しない）
   document.getElementById('mgmt-number-input').value = '';
   document.getElementById('yahoo-title-input').value = '';
+  document.getElementById('estimate-price-input').value = ''; // 見立価格も商品ごと（前の商品の金額で集計されないように）
   document.querySelectorAll('#pattern-group .btn').forEach(b=>b.classList.toggle('active', b.dataset.v==='A'));
   currentPattern = 'A';
   document.getElementById('pattern-note').textContent = PATTERN_INFO['A'].note;
@@ -3229,8 +3460,15 @@ document.getElementById('yahoo-title-input').addEventListener('input', (e) => {
 });
 
 // 確定商品リストの復元（F5・タブ再読込後も前回の続きから再開できるように）
-loadConfirmedItemsFromStorage();
-renderConfirmedList();
+// GAS版は台帳から読む（ブラウザ内の古いリストは使わない。人・PCで内容がずれるため）
+if(LEDGER_ENABLED) {
+  setupLedgerUI();
+  renderConfirmedList();
+  ledgerRefresh();
+} else {
+  loadConfirmedItemsFromStorage();
+  renderConfirmedList();
+}
 
 // ===== モード切替 =====
 let currentMode = 'check';

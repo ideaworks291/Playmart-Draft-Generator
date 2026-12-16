@@ -9,6 +9,7 @@
  * - setupMasterSheets：シートが無ければ作り、プログラムに入っている今の内容を書き込む（最初の1回）
  * - checkMasters：シートの書き方に誤りが無いか確かめる（メニューから）
  *
+ * 商品台帳の読み書きは Ledger.gs。
  * Index.html と Defaults.gs は npm run build:gas で index.html から自動で作る。直接編集しないこと。
  */
 
@@ -22,7 +23,8 @@ function doGet(e) {
   PASSED_PARAMS.forEach(function (k) {
     if (e && e.parameter && e.parameter[k] !== undefined) params[k] = String(e.parameter[k]);
   });
-  var env = { masters: result.masters, params: params, baseUrl: ScriptApp.getService().getUrl(), warnings: result.warnings };
+  // ledger：確定リストを商品台帳（Ledger.gs）に保存する。ツール側は google.script.run があるときだけ使う
+  var env = { masters: result.masters, params: params, baseUrl: ScriptApp.getService().getUrl(), warnings: result.warnings, ledger: true };
   var t = HtmlService.createTemplateFromFile('Index');
   // </script> などで埋め込みが途中で切れないよう、< を < にしてから渡す
   t.envJson = JSON.stringify(env).replace(/</g, '\\u003c');
