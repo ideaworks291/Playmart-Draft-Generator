@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify-uifix</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify-ad</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -600,9 +600,10 @@ const ALL_STORES = [
   {name:'福岡柳川店', url:'https://auctions.yahoo.co.jp/seller/9T4weMLC2JGQow5yc3D6tAKk4Qa15'},
   {name:'石川小松店', url:'https://auctions.yahoo.co.jp/seller/G2HoZBhzvACRXWTbWcBtjkXhqBUP6'},
   {name:'高松店', url:'https://auctions.yahoo.co.jp/seller/SWQ34MbNBLhz7dmpZUjbgSvLGQM9'},
-  {name:'静岡富士津田店', url:'https://auctions.yahoo.co.jp/seller/DtG5ks4DYBBRAhpiVvVGJoYrhVigU'},
   {name:'宮城岩沼店', url:'https://auctions.yahoo.co.jp/seller/Af6dRgvqBGVrGy3Akm3Brq2Ce5STY'},
-  {name:'甲府店', url:'https://auctions.yahoo.co.jp/seller/CKPA9ayRgHocpDR9fD8BQ2nXCjSkj'},
+  // 静岡富士津田店・甲府店はデイリーシートに見当たらないため外した（2026-12-16 アキヒロ決定）。戻す場合は下の行のコメントを外す
+  // {name:'静岡富士津田店', url:'https://auctions.yahoo.co.jp/seller/DtG5ks4DYBBRAhpiVvVGJoYrhVigU'},
+  // {name:'甲府店', url:'https://auctions.yahoo.co.jp/seller/CKPA9ayRgHocpDR9fD8BQ2nXCjSkj'},
   // 別グループとして扱う可能性があるため一時除外（復帰する場合は下記コメントを外す）
   // {name:'UNISOUND RECORDS', url:'https://auctions.yahoo.co.jp/seller/7KhS1pkdNahjuqt2U86tTTtwqjfnj'},
 ];
@@ -630,7 +631,8 @@ const STORES = {
     defaultMode: 'check',         // 読込時のモード（check＝①動作確認／draft-input＝②下書き）
     hasConveniPayment: true,      // お支払い・領収書の欄に「コンビニ決済」を載せるか
     questionPolicy: 'decline',    // 注意事項の最後：decline＝質問には個別対応しない／accept＝質問欄で受け付ける（B-13）
-    warrantyOnPickupJitbox: false, // JITBOX・直接引取のみでも「発送・配送について」に初期動作保証を出すか（B-12。保留中のため設定で切替）
+    warrantyOnPickupJitbox: true, // JITBOX・直接引取のみでも「発送・配送について」に初期動作保証を出すか（B-12。2026-12-16 アキヒロ決定：全拠点で出す）
+    showOtherStores: true,         // 説明文の最後に「他店舗情報」（PLAYMART各店へのリンク）を出すか。幸浦はストアのフッターで管理しているため出さない（2026-12-16 アキヒロ）
     // 商品のお渡し方法（JITBOX・直接引取のみで出す囲み）に差し込む拠点の値。
     // 空欄の項目はその文ごと出さない（統合前の通常版に無かった文を、確認前に約束してしまわないため）
     pickupLocationText: '石川県小松市', // 未確認：統合前の通常版の「〇〇県〇〇市にございます当方の倉庫」から仮置き
@@ -675,7 +677,8 @@ const STORES = {
     defaultMode: 'check',
     hasConveniPayment: true,
     questionPolicy: 'decline',
-    warrantyOnPickupJitbox: false,
+    warrantyOnPickupJitbox: true,
+    showOtherStores: true,
     pickupLocationText: '大阪府門真市', // 未確認：統合前の通常版から仮置き
     pickupHoursText: '対応可能時間【10:00~19:00】土日祝のお引き取りも可能でございます。', // 未確認：統合前の通常版から仮置き
     pickupSiteRuleText: '',
@@ -703,7 +706,8 @@ const STORES = {
     defaultMode: 'draft-input', // 2026-12-11 から②ヤフオク下書き（入力から）で開く
     hasConveniPayment: false,   // 決定事項：確認中のため当面は現状維持（なし）
     questionPolicy: 'accept',
-    warrantyOnPickupJitbox: true, // 統合前の幸浦版はどの配送方法でも初期動作保証を出していた
+    warrantyOnPickupJitbox: true, // 統合前の幸浦版はどの配送方法でも初期動作保証を出していた（2026-12-16 全拠点これに統一）
+    showOtherStores: false,        // 他店舗へのリンクはストアのフッターで管理しているため、説明文には書かない
     // 商品のお渡し方法（幸浦の実テンプレートより）
     pickupLocationText: '横浜市金沢区',
     pickupHoursText: '土・日・月曜は終日対応不可となります。その他曜日の対応可能時間は11:00～13:00・14:00～18:00となります。',
@@ -2329,12 +2333,12 @@ ${sectionBox(shippingAndWarranty)}
 ${sectionBox(WORDING.notes)}
 <BR><BR>
 
-${sectionHeading('他　店　舗　情　報')}
+${!STORE.showOtherStores ? '' : `${sectionHeading('他　店　舗　情　報')}
 ${sectionBox(`${WORDING.otherStoresIntro}
 <BR>
 ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new>■${s.name === 'UNISOUND RECORDS' ? '' : 'PLAYMART '}${s.name}</A></B></FONT><BR>`).join('\n<BR>\n')}`)}
 
-</CENTER>`;
+`}</CENTER>`;
 }
 
 function generate() {
