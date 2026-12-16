@@ -38,12 +38,12 @@
 ## 3. 現状のツール
 
 ### 3-1. 出品下書きジェネレーター（統合版 `index.html`）
-- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.16-unify-uifix。2026-12-16 に統合版を main へ反映。反映前の旧版にはタグ `before-unify`）
+- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.16-unify-ad。2026-12-16 に統合版を main へ反映。反映前の旧版にはタグ `before-unify`）
 - 2026-12 に通常版と幸浦版を1つに統合した（経緯・決定事項は `docs/progress.md`・`docs/wording-diff.md`）
 - 単体HTML。外部ライブラリは `encoding-japanese`（CSVのShift_JIS出力用、CDN読込）のみ
 - モード：① 動作確認モード ／ ② ヤフオク下書き（入力から）／ ③ ヤフオク下書き（メモ貼付）
 - 拠点切替：URLパラメータ `?store=xxx`。`STORES`（拠点マスタ相当）に **ishikawa（石川小松）・osaka（大阪門真）・sachiura（ESR幸浦／PLAYMART 横浜倉庫）** を定義。未登録・打ち間違いはトップページ（警告付き）
-  - 拠点ごとの項目：店舗名・住所などの事実情報、`freqHz`、`carriers`（使える配送方法）、`defaultCarrier`、`defaultMode`、`hasConveniPayment`、`questionPolicy`（B-13）、`warrantyOnPickupJitbox`（B-12）、直接引取・JITBOXの案内文の値（`pickup*`、`jitbox*`）、`shippingGroupMap`（配送グループ番号）
+  - 拠点ごとの項目：店舗名・住所などの事実情報、`freqHz`、`carriers`（使える配送方法）、`defaultCarrier`、`defaultMode`、`hasConveniPayment`、`questionPolicy`（B-13）、`warrantyOnPickupJitbox`（B-12）、`showOtherStores`（他店舗情報を出すか。幸浦はフッター管理のため出さない）、直接引取・JITBOXの案内文の値（`pickup*`、`jitbox*`）、`shippingGroupMap`（配送グループ番号）
   - 未確認の値は `unconfirmed` に印を付けてある。拠点別の確認項目は `docs/store-check-items.md`
 - 文言はすべて `WORDING`（文言マスタ相当）1か所。ヤフオクHTMLの骨格は `buildYahooHtml()` 1つ（幸浦版の骨格がベース）
 - ランク体系：`legacy`（既定）と `new`（S/A/B/G/J＋表示専用C）。`?ranks=new` で切替
@@ -101,7 +101,7 @@
 - [ ] ランク体系を legacy / new のどちらに揃えるか
 - [ ] 統一文言の標準をどの拠点の書式に寄せるか（幸浦は「旧テンプレ」、通常版との差分を見て判断）
 - [ ] 拠点ごとの配送グループ番号（ストアクリエイターProの設定）を全拠点分そろえる
-- [ ] 静岡富士津田店・甲府店（店舗URLリストにはあるがデイリーシートには見当たらない）の扱い
+- [x] 静岡富士津田店・甲府店（店舗URLリストにはあるがデイリーシートには見当たらない）の扱い → 2026-12-16 他店舗情報のリンクから外した
 - [ ] 商品台帳への同時書き込み（幸浦は複数人で入力する想定）の方式
 
 ## 6. 守るルール
