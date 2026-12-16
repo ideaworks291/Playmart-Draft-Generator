@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PLAYMART 出品下書きジェネレーター</title>
+<!-- PLAYMART_GAS_ENV：GAS版を作るとき（npm run build:gas）に、スプレッドシートの拠点・文言を渡すスクリプトへ置き換わる目印。GitHub Pages版では何もしない。消さないこと -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%231a1a1a%22/%3E%20%3Cpath%20d%3D%22M8%205%20L8%2025%20L11.5%2025%20L11.5%2018%20L15%2018%20C19%2018%2021.7%2015.4%2021.7%2011.5%20C21.7%208.4%2019.3%205%2015.3%205%20Z%20M11.5%208.3%20L15%208.3%20C16.6%208.3%2017.6%209.1%2017.6%2011%20C17.6%2012.2%2016.6%2012.9%2015%2012.9%20L11.5%2012.9%20Z%22%20fill%3D%22%23AD0079%22%20fill-rule%3D%22evenodd%22/%3E%20%3Cpath%20d%3D%22M18%2027%20L18%2018.5%20L20.6%2018.5%20L23%2022.3%20L25.4%2018.5%20L28%2018.5%20L28%2027%20L25.6%2027%20L25.6%2022.2%20L23%2026.2%20L20.4%2022.2%20L20.4%2027%20Z%22%20fill%3D%22%23AD0079%22/%3E%20%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -591,8 +592,20 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <script src="https://cdn.jsdelivr.net/npm/encoding-japanese@2.2.0/encoding.min.js"></script>
 
 <script>
+// ===== 動いている場所の違いを吸収する（GitHub Pages版／GAS版） =====
+// GAS版では、スプレッドシートの拠点マスタ・文言マスタの内容と URL のパラメータが window.__PLAYMART_ENV__ で渡される
+// （GASのWebアプリはGoogleの枠の中で表示されるため、location.search から ?store= を読めない）。
+// GitHub Pages版では未定義なので、このファイルに書いてある既定の内容と location.search を使う。
+const PAGE_ENV = window.__PLAYMART_ENV__ || {};
+const MASTER_OVERRIDE = PAGE_ENV.masters || null;
+function getPageParam(name) {
+  if (PAGE_ENV.params && Object.prototype.hasOwnProperty.call(PAGE_ENV.params, name)) return PAGE_ENV.params[name];
+  return new URLSearchParams(window.location.search).get(name);
+}
+
 // ===== 全店舗共通のフッターリンク一覧（自店舗も除外せず全店舗を表示） =====
-const ALL_STORES = [
+// GAS版ではスプレッドシートの「他店舗リンク」シートの内容を使う（無ければこの既定の一覧）
+const DEFAULT_OTHER_STORE_LINKS = [
   {name:'横浜店', url:'https://auctions.yahoo.co.jp/seller/8WGsSy8sxai265LUxqhG5RYXsNyjj'},
   {name:'大阪門真店', url:'https://auctions.yahoo.co.jp/seller/GBD1PQ1DfEk75QCpq7iY9ynecCTDn'},
   {name:'豊川店', url:'https://auctions.yahoo.co.jp/seller/6yeb1TLzYY54uxWQzGa5nZvcx1mxv'},
@@ -607,11 +620,13 @@ const ALL_STORES = [
   // 別グループとして扱う可能性があるため一時除外（復帰する場合は下記コメントを外す）
   // {name:'UNISOUND RECORDS', url:'https://auctions.yahoo.co.jp/seller/7KhS1pkdNahjuqt2U86tTTtwqjfnj'},
 ];
+const ALL_STORES = (MASTER_OVERRIDE && MASTER_OVERRIDE.otherStoreLinks) || DEFAULT_OTHER_STORE_LINKS;
 
 // ===== 拠点マスタ相当（URLパラメータ ?store=xxx で切替。未指定時は店舗選択のトップページ） =====
-// 拠点ごとに異なる「事実情報」はすべてこの表に持たせる。文言（言い回し）は下の WORDING に置き、
-// 拠点の値はそこへ差し込む。将来スプレッドシートの拠点マスタへ移すときも、この表をそのまま写せる形にしている。
-const STORES = {
+// 拠点ごとに異なる「事実情報」はすべてこの表に持たせる。文言（言い回し）は下の WORDING_TEMPLATES に置き、
+// 拠点の値はそこへ差し込む。GAS版ではスプレッドシートの「拠点マスタ」シートの内容を使い、この表は
+// シートを初めて作るときの中身（と、GitHub Pages版で使う値）になる。値は文字・TRUE/FALSE・一覧だけにすること（シートに写せる形）。
+const DEFAULT_STORES = {
   ishikawa: {
     storeName: 'PLAYMART 石川小松店',
     address: '〒923-0854　石川県小松市大領町ロ32',
@@ -720,6 +735,7 @@ const STORES = {
   },
 };
 // showOnLandingPageをfalseにする、または省略すると、準備中の店舗をトップページのタイルから除外できる
+const STORES = (MASTER_OVERRIDE && MASTER_OVERRIDE.stores) || DEFAULT_STORES;
 
 // URLの?store=から店舗キーを取得する。
 // 大文字・前後の空白といった表記ゆれは吸収する（?store=Osaka でも大阪門真店として扱う）。
@@ -728,8 +744,7 @@ const STORES = {
 // ※ここで黙って既定店舗にフォールバックすると、他店の住所・電話・連絡先メールのまま
 //   出品してしまう事故につながるため、意図的にnullを返している。
 function getStoreKeyFromURL() {
-  const params = new URLSearchParams(window.location.search);
-  const raw = params.get('store');
+  const raw = getPageParam('store');
   if(!raw) return null; // パラメータなし → トップページ
   const key = raw.trim().toLowerCase();
   return STORES[key] ? key : null; // 未登録キー → トップページ
@@ -762,7 +777,7 @@ document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
   if (!overlay || !tilesEl) return;
 
   // 打ち間違い等で未登録のキーが指定された場合は、その旨を明示する
-  const raw = new URLSearchParams(window.location.search).get('store');
+  const raw = getPageParam('store');
   if (raw) {
     const warn = document.getElementById('landing-warning');
     if (warn) {
@@ -779,7 +794,11 @@ document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
       btn.type = 'button';
       btn.className = 'landing-tile';
       btn.textContent = cfg.shortName || cfg.storeName;
-      btn.onclick = function () { window.location.search = '?store=' + key; };
+      btn.onclick = function () {
+        // GAS版はGoogleの枠の中で表示されるため、枠ごと（window.top）WebアプリのURLへ移る
+        if (PAGE_ENV.baseUrl) window.top.location.href = PAGE_ENV.baseUrl + '?store=' + encodeURIComponent(key);
+        else window.location.search = '?store=' + key;
+      };
       tilesEl.appendChild(btn);
     });
   overlay.style.display = 'flex';
@@ -793,8 +812,8 @@ document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
 //     体系にない文字のメモを貼ると、既定ランクに戻して警告を出す。
 // ※統合前の通常版は legacy 相当を直書きしていた（Aの色だけ #D4908A。決定事項によりランク概要表と同じ #F79285 に統一）。
 const RANK_SCHEME_DEFAULT = 'legacy';
-const RANK_SCHEME = (new URLSearchParams(location.search).get('ranks') === 'new') ? 'new'
-                  : (new URLSearchParams(location.search).get('ranks') === 'legacy') ? 'legacy' : RANK_SCHEME_DEFAULT;
+const RANK_SCHEME = (getPageParam('ranks') === 'new') ? 'new'
+                  : (getPageParam('ranks') === 'legacy') ? 'legacy' : RANK_SCHEME_DEFAULT;
 document.body.classList.add('sch-' + RANK_SCHEME);
 { const vb = document.getElementById('app-version-badge'); if(vb && RANK_SCHEME === 'new') vb.textContent += '-newrank'; }
 
@@ -975,8 +994,13 @@ const OP_OPTS = {
 // ===== 文言マスタ相当（ヤフオク出力HTMLの言い回しはすべてここに置く） =====
 // 拠点ごとに変わる値（店舗名・発送元・周波数・連絡先など）は STORE（＝STORES の1行）から差し込む。
 // 言い回しを変えるときはここだけを直せばよい。統合後は全拠点がこの1か所を共有する。
+// GAS版ではスプレッドシートの「文言マスタ」シートの内容を使い、ここはシートを初めて作るときの中身になる。
 // ※複数行の文言は、2行目以降を行頭から書くこと（字下げすると出力に空白が入ってしまう）。
-const WORDING = {
+// ※差し込みは、スプレッドシートのセルにもそのまま書けるよう、プログラムの書き方（${…}）ではなく次の記法で書く（renderTemplate）：
+//     {{名前}}            … 拠点の値（拠点マスタの列名）を差し込む。例：{{contactEmail}}
+//     {{#名前}}…{{/名前}} … その値があるとき（空欄・FALSE でないとき）だけ、間の文を出す。例：{{#hasConveniPayment}}・コンビニ決済{{/hasConveniPayment}}
+//   複数個口の文（shippingMulti）だけは、運送会社 {{carrier}} と個口の内訳 {{multiVal}} も使える。
+const WORDING_TEMPLATES = {
   // ページ冒頭の初期保証バナー（保証のあるランクのみ表示）
   banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
 <CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></B></TD></TR></TABLE></CENTER></TABLE>`,
@@ -1010,20 +1034,20 @@ const WORDING = {
     ※取引ナビのご送信方法につきましては「ヤフオク!ヘルプ-ヤフオク!ストアから落札した場合」もご参照ください。<BR>
     ・<B><FONT COLOR=#FBC46C>落札後48時間以内</FONT></B>のご入力をお願い致します。<BR>
     ・取引ナビご入力の際は、必ず<B><FONT COLOR=#FBC46C>「配送方法」</FONT></B>をお選びください。未選択の場合、エラーにより先に進むことができない状態となります。<BR>
-    ・連絡は原則メールにて差し上げておりますので、<B><FONT COLOR=#FBC46C>「${STORE.contactEmail}」</FONT></B>の受信許可設定をお願いいたします。<BR>
+    ・連絡は原則メールにて差し上げておりますので、<B><FONT COLOR=#FBC46C>「{{contactEmail}}」</FONT></B>の受信許可設定をお願いいたします。<BR>
     ・万が一当方からのメールをご確認いただけない場合は、迷惑メールフォルダ等を含めてご確認ください。<BR>`,
 
   // 「お支払い」の本文
   payment: `    ・落札代金（<B><FONT COLOR=#FBC46C>商品代金＋消費税＋送料</FONT></B>）のご入金をお願い致します。<BR>
     ※一部の大型商品の場合は、送料確定後の決済となるため取引ナビにご入力頂き、当ストアより送料の案内が来るまでお待ちください。（土、日、祝日の場合は翌営業日より順次ご案内いたします）<BR>
-    ・お支払い方法は<B><FONT COLOR=#FBC46C>クレジットカード</FONT></B>・<B><FONT COLOR=#FBC46C>PayPay(残高)</FONT></B>${STORE.hasConveniPayment ? '・<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>' : ''}・<B><FONT COLOR=#FBC46C>銀行振込のみ</FONT></B>となります。<BR>
+    ・お支払い方法は<B><FONT COLOR=#FBC46C>クレジットカード</FONT></B>・<B><FONT COLOR=#FBC46C>PayPay(残高)</FONT></B>{{#hasConveniPayment}}・<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>{{/hasConveniPayment}}・<B><FONT COLOR=#FBC46C>銀行振込のみ</FONT></B>となります。<BR>
     ※銀行振込の場合、GMOあおぞらネット銀行へのお支払いとなります。その他金融機関の口座はご用意いたしておりません。<BR>
     ※ご落札者様名とお振込名義が異なる場合は、取引ナビの備考欄にご記載ください。<BR>
     ※商品代金引換（代引き）のお取り扱いはしておりません。<BR>
     ※銀行振込の際の振込手数料はご負担願います。<BR>`,
 
   // 「領収書・適格請求書の発行について」の本文
-  receipt: `・適格請求書・領収書につきまして、ストア決済のお支払い方法にて、「<B><FONT COLOR=#FBC46C>PayPay残高等</FONT></B>」「<B><FONT COLOR=#FBC46C>クレジットカード決済</FONT></B>」「<B><FONT COLOR=#FBC46C>PayPayクレジット</FONT></B>」${STORE.hasConveniPayment ? '「<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>」' : ''}のいずれかを<B><FONT COLOR=#FBC46C>ご選択いただいている場合</FONT></B>、ご注文者様は取引ナビより、事業者登録番号が記載された領収書が<B><FONT COLOR=#FBC46C>発行可能</FONT></B>となります。<BR>
+  receipt: `・適格請求書・領収書につきまして、ストア決済のお支払い方法にて、「<B><FONT COLOR=#FBC46C>PayPay残高等</FONT></B>」「<B><FONT COLOR=#FBC46C>クレジットカード決済</FONT></B>」「<B><FONT COLOR=#FBC46C>PayPayクレジット</FONT></B>」{{#hasConveniPayment}}「<B><FONT COLOR=#FBC46C>コンビニ決済</FONT></B>」{{/hasConveniPayment}}のいずれかを<B><FONT COLOR=#FBC46C>ご選択いただいている場合</FONT></B>、ご注文者様は取引ナビより、事業者登録番号が記載された領収書が<B><FONT COLOR=#FBC46C>発行可能</FONT></B>となります。<BR>
 お手数ですが下記ヘルプをご確認の上、ご対応くださいますようお願いいたします。<BR>
 <FONT SIZE=2 COLOR=#333333><B><A HREF=https://support.yahoo-net.jp/SccAuctions/s/article/H000014365 TARGET=new>■Yahoo!オークションヘルプ -領収書を発行してほしい（Yahoo!オークションストアとの取引）</A></B></FONT><BR>
 <BR>
@@ -1063,15 +1087,15 @@ const WORDING = {
 PLAYMART他店舗もぜひご覧ください★<BR>`,
 
   // 「発送・配送について」：複数個口（運送会社・個口の内訳を差し込む）
-  shippingMulti: (carrier, multiVal) => `<B><FONT SIZE=5>こちらの商品は<FONT COLOR=RED>【${carrier}・${multiVal}】</FONT>での発送となります。 </FONT><BR>
-${STORE.shippingArea}にございます当方倉庫での直接引取をご希望の場合、取引ナビのメッセージにて必ずその旨をお知らせ下さい。<BR>
+  shippingMulti: `<B><FONT SIZE=5>こちらの商品は<FONT COLOR=RED>【{{carrier}}・{{multiVal}}】</FONT>での発送となります。 </FONT><BR>
+{{shippingArea}}にございます当方倉庫での直接引取をご希望の場合、取引ナビのメッセージにて必ずその旨をお知らせ下さい。<BR>
 ・お知らせがない場合、送料につきましてのご連絡を差し上げてしまいますので、ご注意ください。</B><BR><BR>
 <FONT SIZE=2>・配送業者はお選びいただけません。また商品によっては、到着日時指定に対応いたしかねます。<BR>
 ・入金確認後1週間以内での発送を予定しておりますが、それ以降になる場合は発送予定日を再度ご連絡いたします。<BR>
 ・北海道や沖縄、離島等、別途送料が発生いたします場合は、あらためてご案内を差し上げます。<BR>
 <FONT COLOR=RED>※着払い送料につきましてのお問い合わせを多数頂戴いたしますが、当方では対応・お答えをいたしかねます。</FONT><BR><BR>
 ・発送完了後、伝票番号の案内とあわせて、ご登録メールへご連絡をいたしております。<BR>
-・メールアドレスのご登録誤りによる連絡の不着が多数発生いたしております。連絡先には必ず正しいメールアドレスをご登録の上、「<FONT COLOR=RED><B>${STORE.contactEmail}</B></FONT>」の受信許可設定をお願いいたします。<BR>
+・メールアドレスのご登録誤りによる連絡の不着が多数発生いたしております。連絡先には必ず正しいメールアドレスをご登録の上、「<FONT COLOR=RED><B>{{contactEmail}}</B></FONT>」の受信許可設定をお願いいたします。<BR>
 ・取引ナビご入力より2日経過いたしましても当方からのメールが届きません場合は、受信設定を見直していただきますとともに、「迷惑メールフォルダ」「ゴミ箱」等もご確認ください。<BR>
 ・万が一、商品の不着等がございましたらご連絡ください。<BR>
 ・営業所留めや宅配BOXのご利用に伴う配送上の事故・トラブル等につきましては、当店は一切の責任を負いかねます。
@@ -1081,9 +1105,9 @@ ${STORE.shippingArea}にございます当方倉庫での直接引取をご希�
   // 空のカテゴリは注意事項の見出しごと出さない
   caution: {
   guitar:'ギターやベースに関しましては、「トラスロッドに触ってほしくない」というお声を多くいただきましたので、特記がない限り、ロッドの引きしろ確認はいたしておりません。',
-  audio:`オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  audio:`オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：{{freqHz}}Hzエリアでございます当方業務地：{{freqCityText}}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
   speaker:'スピーカーの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。',
-  turntable:`ベルト等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  turntable:`ベルト等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・オーディオ機器の音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・動作はすべて電源周波数：{{freqHz}}Hzエリアでございます当方業務地：{{freqCityText}}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
   wind:'管楽器に関しましては、商品到着後、ご落札者様側にてメンテナンスをされることを前提にご入札ください。',
   violin:'',
   shamisen:'皮・糸等の消耗品につきましては経年劣化によるものであり、状態ランクには加味されておりません。あらかじめご了承の上ご入札ください。<BR>\n・棹の材質および仕様に関する記載は、専門的な鑑定によるものではなく、外観からの推定によるものです。',
@@ -1096,7 +1120,7 @@ ${STORE.shippingArea}にございます当方倉庫での直接引取をご希�
   effector:'エフェクターの音質・音色の感じ方には個人差がございます。測定器等での正確な数値等の計測は行っておりません。',
   percussion:'',
   // キャスターの文は統合前の通常版から残す（決定事項 B-7/B-8：撮影機材の文は付属品欄に一本化、キャスターの文はギターアンプに残す）
-  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・キャスター等の可動部は見た目以上の抵抗がある場合がございます。<BR>\n・動作はすべて電源周波数：${STORE.freqHz}Hzエリアでございます当方業務地：${STORE.freqCityText}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
+  guitaramp:`ギターアンプの音質に関しまして、測定器等での正確な数値等の計測は行っておりません。<BR>\n・スタンド・台座・キャスター等の可動部は見た目以上の抵抗がある場合がございます。<BR>\n・動作はすべて電源周波数：{{freqHz}}Hzエリアでございます当方業務地：{{freqCityText}}にて確認いたしております。周波数の相違に起因する不具合等につきましては保証の対象外となります。`,
   camera:'カメラ本体の動作確認は簡易的なものであり、全ての機能・精度を保証するものではございません。<BR>\n・センサーのゴミ・汚れ、レンズ内のカビ・クモリ等は使用状況により見え方が異なる場合がございます。<BR>\n・付属レンズ、バッテリー、充電器等は特記がない限り本体のみの出品となります。',
   },
 
@@ -1137,15 +1161,15 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
 </B></FONT>`,
 
   // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す。
-  // 場所・受付時間・敷地の注意・集荷対応は拠点で変わりうるため STORE の値で組み立てる（空欄・false の文は出さない）
+  // 場所・受付時間・敷地の注意・集荷対応は拠点で変わりうるため STORE の値を差し込む（空欄・FALSE の文は {{#…}} で出さない）
   pickupBlock: `<B><FONT COLOR=#cc0000>★</FONT><FONT COLOR=RED>必ずお読みください!!</FONT> 商品のお渡し方法につきまして</B><BR><HR>
 <FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
-・事前にご連絡の上、${STORE.pickupLocationText}にございます当方の倉庫までお引取にお越しください。<BR>
+・事前にご連絡の上、{{pickupLocationText}}にございます当方の倉庫までお引取にお越しください。<BR>
 ・ご落札から2週間以内でのお引取をお願いいたしております。<BR>
-・${STORE.pickupHoursText}<BR>
-${STORE.pickupSiteRuleText ? `・${STORE.pickupSiteRuleText}<BR>
-` : ''}・お渡しの際に「オークションID」や「取引番号」を照会させていただく場合がございます。<BR>
-${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配をしていただけましたら、ご指定の配送業者による集荷への対応が可能でございます。その際の送料は、ご落札者様側負担となります。<BR>
+・{{pickupHoursText}}<BR>
+{{#pickupSiteRuleText}}・{{pickupSiteRuleText}}<BR>
+{{/pickupSiteRuleText}}・お渡しの際に「オークションID」や「取引番号」を照会させていただく場合がございます。<BR>
+{{#pickupCarrierCollect}}・また、ご落札者様側にて手配をしていただけましたら、ご指定の配送業者による集荷への対応が可能でございます。その際の送料は、ご落札者様側負担となります。<BR>
 <BR>
 <FONT SIZE=3 COLOR=#FF0000><B>
 ※商品代金に送料は含まれておりません。<BR>
@@ -1154,7 +1178,7 @@ ${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配
 ※配送によるお渡しをご希望の場合は、配送業者・ご担当者様名や、ご希望の集荷日時等を、ご落札後にご連絡ください。<BR>
 ※また集荷の際、ご担当者様に「オークションID」や「取引番号」を照会させていただく場合がございますので、申し送りをお願いいたします。<BR>
 </B></FONT>
-`}上記内容につきましてご理解の上、ご入札くださいますようお願いいたします。`,
+{{/pickupCarrierCollect}}上記内容につきましてご理解の上、ご入札くださいますようお願いいたします。`,
 
   // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける。車両・北海道の送料目安は STORE の値
   jitboxCharterBlock: `<BR><BR>
@@ -1166,14 +1190,48 @@ ${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配
 ・配送指定日時にお受け取りいただけず持ち戻りとなりました場合、商品は当方への返送となります。その場合、当方への返送料・再送料につきましてはお客様負担となります。<BR>
 ・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></FONT></B>
 ・取引ナビの「お届け方法」は必ず「JITBOXチャーター便」をお選びください。なお、商品代金に送料は含まれておりません。<BR>
-${!STORE.jitboxVehicle ? '' : `・お届けは${STORE.jitboxVehicle}となります。${STORE.jitboxVehicle}が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
+{{#jitboxVehicle}}・お届けは{{jitboxVehicle}}となります。{{jitboxVehicle}}が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
 ※階上等の「縦持ち」・人力による台車移動等の「横持ち」をはじめ、配送のオプションは原則ご利用いただけません。<BR>
-`}・北海道等一部地域への配送料がご落札後の案内となる場合がございます。${STORE.jitboxHokkaidoFeeText}<BR>
+{{/jitboxVehicle}}・北海道等一部地域への配送料がご落札後の案内となる場合がございます。{{jitboxHokkaidoFeeText}}<BR>
 ・ご連絡の確認から集荷まで1週間以内を予定いたしております。それ以降になる場合は別途ご案内を差し上げます。<BR>
 ・原則ドライバー1名での配送となります。重量物の場合、荷下ろしをお手伝いいただきます。<BR>
 ・商品は現状にて配送業者にお渡しいたします。当方での梱包・養生等はいたしておりません。<BR>
 ・離島や山岳地域など、エリアによっては配送不可の場合がございます。`,
 };
+
+// 「値がある」の判定：空欄・FALSE・空の一覧は「ない」扱い（{{#名前}}…{{/名前}} の間を出さない）
+function isFilledValue(v) {
+  if (v === undefined || v === null || v === false || v === '') return false;
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
+}
+// 文言の差し込み記法を展開する（記法は WORDING_TEMPLATES の説明を参照）。
+// 先に {{#名前}}…{{/名前}} の出し分けを処理し、残った {{名前}} に値を入れる（出し分けの中の {{名前}} も入る）。
+// 知らない名前は空にする（GAS版ではシートを読む時点で checkMasters が名前の打ち間違いを止めるため、ここでは止めない）
+function renderTemplate(tpl, ctx) {
+  return String(tpl)
+    .replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, k, inner) => (isFilledValue(ctx[k]) ? inner : ''))
+    .replace(/\{\{(\w+)\}\}/g, (_, k) => (ctx[k] === undefined || ctx[k] === null ? '' : String(ctx[k])));
+}
+// 文言マスタ（WORDING_TEMPLATES またはシートの内容）に、いまの拠点の値を差し込んだものを作る。
+// 一段下の入れ子（caution・opDisclaimer・notesQuestion）も同じように展開する。
+// 複数個口の文だけは運送会社・個口の内訳が生成のたびに変わるため、関数として残す（呼び出し側は以前と同じ WORDING.shippingMulti(carrier, multiVal)）
+function buildWording(templates, store) {
+  const w = {};
+  Object.keys(templates).forEach(k => {
+    const v = templates[k];
+    if (k === 'shippingMulti') return;
+    if (v && typeof v === 'object') {
+      w[k] = {};
+      Object.keys(v).forEach(k2 => { w[k][k2] = renderTemplate(v[k2], store); });
+    } else {
+      w[k] = renderTemplate(v, store);
+    }
+  });
+  w.shippingMulti = (carrier, multiVal) => renderTemplate(templates.shippingMulti, Object.assign({}, store, { carrier, multiVal }));
+  return w;
+}
+const WORDING = buildWording((MASTER_OVERRIDE && MASTER_OVERRIDE.wording) || WORDING_TEMPLATES, STORE);
 
 // ランクの説明（ランク欄）と、外観欄の「固定文」の見本をまとめて更新する。
 // 外観の固定文は出力の「◆外観◆」1行目と同じ式（ランク専用の appLead → なければ共通文）で作る。
