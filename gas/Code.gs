@@ -72,6 +72,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('PLAYMART')
     .addItem('マスタのシートを作る（最初の1回）', 'setupMasterSheets')
     .addItem('シートの書き方をチェック', 'checkMasters')
+    .addItem('集計シートを作る（最初の1回）', 'setupSummarySheet')
     .addToUi();
 }
 

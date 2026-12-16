@@ -281,6 +281,41 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     [tanaka, suzuki, sato].forEach(p => p.w.close());
   }
 
+  // ================= C. 集計シート =================
+  // 式の計算そのものは本物のスプレッドシートでしか確かめられない。ここでは「正しい列・状態を参照しているか」
+  // 「人が直した内容を消さないか」を確かめる（列の並びがずれると、別の列を数える見えない事故になるため）
+  {
+    const { gas, ss } = createGas();
+    const msg = gas.setupSummarySheet();
+    const sh = ss.getSheetByName('集計');
+    check('C 集計シートを作る（参照先の商品台帳も先に作る）', sh && ss.getSheetByName('商品台帳') && /作りました/.test(msg));
+    const stores = plain(gas.readMasters_().masters.stores);
+    const keys = Object.keys(stores);
+    const mapRows = keys.map((k, i) => [sh.get(5 + i, 1), sh.get(5 + i, 2)]);
+    check('C 拠点の表示名の表：全拠点・短い名前', keys.length >= 3 && mapRows.every((r, i) => r[0] === keys[i] && r[1] === (stores[keys[i]].shortName || stores[keys[i]].storeName)),
+      JSON.stringify(mapRows));
+    const tableRow = 5 + keys.length + 2;
+    const total = sh.get(tableRow, 1), byStore = sh.get(tableRow, 5);
+    check('C 左の表（日付・全拠点合計）と右の表（拠点別）の式が同じ行にある', /^=IFERROR\(QUERY\(/.test(total) && /^=IFERROR\(QUERY\(/.test(byStore) && /pivot Col2/.test(byStore));
+    // 台帳の1行目から列の位置を求め、式の参照と照らし合わせる
+    const ledger = ss.getSheetByName('商品台帳');
+    const letterOf = key => { for (let c = 1; c <= 40; c++) if (ledger.get(1, c) === key) return String.fromCharCode(64 + c); return '?'; };
+    const refOk = f => [['exportedAt', 'LEFT('], ['store', 'VLOOKUP('], ['estimatePrice', 'VALUE('], ['status', 'MATCH(']]
+      .every(([k, fn]) => f.includes(`${fn}'商品台帳'!${letterOf(k)}3:${letterOf(k)}`));
+    check('C 式が台帳の正しい列（CSV出力日・拠点・見立価格・状態）を参照している', refOk(total) && refOk(byStore), `${letterOf('exportedAt')} ${letterOf('estimatePrice')}`);
+    check('C 数える状態は CSV出力済・出品済・落札・未落札（下書き済・取消は数えない）',
+      [total, byStore].every(f => f.includes('{"CSV出力済","出品済","落札","未落札"}') && !f.includes('下書き済') && !f.includes('取消')));
+    check('C 表示名の表の範囲が全拠点を含む', total.includes(`$A$5:$B$${4 + keys.length}`) && byStore.includes(`$A$5:$B$${4 + keys.length}`));
+    const balanced = f => { let d = 0; for (const ch of f.replace(/"[^"]*"/g, '')) { if (ch === '(') d++; if (ch === ')') d--; if (d < 0) return false; } return d === 0 && (f.match(/"/g) || []).length % 2 === 0; };
+    check('C 式のかっこ・引用符が閉じている', balanced(total) && balanced(byStore));
+    check('C 式のセルは書式なしテキストにしない（式が文字のまま出るのを防ぐ）',
+      !sh.formats.some(fm => fm.f === '@' && tableRow >= fm.r && tableRow < fm.r + fm.nr && (fm.c <= 5 && 5 < fm.c + fm.nc || fm.c === 1)));
+    sh.set(5, 2, '幸浦（直した名前）');
+    const again = gas.setupSummarySheet();
+    check('C もう一度実行しても、すでにある集計シートは触らない（直した表示名が残る）', /触っていません/.test(again) && sh.get(5, 2) === '幸浦（直した名前）');
+    check('C スプレッドシートの外（FY27販売進捗など）を開く処理がない', !/openById|openByUrl/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'gas', 'Ledger.gs'), 'utf8')));
+  }
+
   console.log(`\n商品台帳：合格 ${ok} ／ 不合格 ${ng}`);
   process.exit(ng ? 1 : 0);
 })();
