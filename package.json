@@ -8,7 +8,9 @@
     "snapshot:check": "node tests/snapshot.js --check",
     "test:memo": "node tests/memo-roundtrip.js",
     "test:safety": "node tests/safety.test.js",
-    "test:all": "node tests/generator.test.js && node tests/snapshot.js --check && node tests/memo-roundtrip.js && node tests/safety.test.js"
+    "build:gas": "node tools/build-gas.js",
+    "test:gas": "node tools/build-gas.js --check && node tests/snapshot.js --check --gas && node tests/gas.test.js",
+    "test:all": "node tests/generator.test.js && node tests/snapshot.js --check && node tests/memo-roundtrip.js && node tests/safety.test.js && node tools/build-gas.js --check && node tests/snapshot.js --check --gas && node tests/gas.test.js"
   },
   "devDependencies": {
     "jsdom": "^31.3.0"

@@ -1,6 +1,7 @@
 # 進捗メモ（通常版と幸浦版の統合）
 
-- 作業ブランチ：`feature/unify`（`main`＝公開中のツールには触れない）
+- 作業ブランチ：`feature/masters`（スプレッドシート化。2026-12-16〜）。統合作業は `feature/unify`（main に反映済み）
+- `main`＝公開中のツールには、アキヒロの了承なしに触れない
 - 最終更新：2026-12-16（手順7まで完了。統合版を main に反映済み）
 - 決定事項・文言の差分：`docs/wording-diff.md`
 
@@ -163,7 +164,27 @@
 - 出力の変化：ヤフオクHTMLのみ106ファイル（メモ・CSVの列は変化なし）。差が上の3つだけであることを機械的に確認したうえで基準出力を作り直した
 - `npm run test:all`：生成 9/9、基準出力 212/0、メモ互換 423/0、事故防止 80/0
 
+## スプレッドシート化（CLAUDE.md 4-3 の2。2026-12-16〜、ブランチ feature/masters、v2026.12.16-masters。main へは未反映）
+GASの許可を待たずに作り込みを進めることにした（2026-12-16 アキヒロ）。手引き：`docs/gas-guide.md`
+- ① 拠点・文言をデータだけの形に分けた（index.html）
+  - 文言の差し込みを `{{名前}}`／`{{#名前}}…{{/名前}}` に変更（`WORDING_TEMPLATES` を `renderTemplate`／`buildWording` で展開。呼び出し側の `WORDING.…` はそのまま）
+  - 既定の内容を `DEFAULT_STORES`・`WORDING_TEMPLATES`・`DEFAULT_OTHER_STORE_LINKS` に置き、GAS版から渡された内容（`window.__PLAYMART_ENV__`）があればそちらを使う
+  - `?store=`／`?ranks=` は `getPageParam` で読む（GAS版はGoogleの枠内で location.search が使えない）。トップページのタイルは GAS版では Webアプリの URL へ移る
+  - 出力は1文字も変わっていない（基準出力212件一致）
+- ② GAS版の骨組み（`gas/`）
+  - `Code.gs`：doGet（シートを読んでツールに渡す。書き間違いがあれば開かせずに場所を出す）、setupMasterSheets（シートを作って今の内容を書き込む。既存のシートは上書きしない）、checkMasters（メニューからチェック）、onOpen（メニュー）
+  - `Masters.gs`：シート ⇔ データの変換と入力チェック（GASにもNodeにも依存しない純粋な処理）
+  - `Index.html`・`Defaults.gs`：`npm run build:gas` で index.html から自動生成
+  - `appsscript.json`：自分として実行・社内（DOMAIN）限定
+  - スプレッドシートに付けるスクリプトにしたので、スプレッドシートのIDはリポジトリに書いていない
+- ③ テスト（`npm run test:gas`、`test:all` にも追加）
+  - 偽のGAS（`tests/gas-harness.js`）で「シートを作る → 読む → gas/Index.html → 生成」の流れ全体を通し、基準出力212件と一致
+  - `tests/gas.test.js`：書き出し→読み戻しで元と同じ、シートを直すと反映、書き間違い11種を止める、既存シートを上書きしない、GAS版でのパラメータ・トップページ（44件合格）
+- まだ確かめられていないこと（GASで公開してから。`docs/gas-guide.md` の4.）：コピー、CSVのダウンロード、確定リストの一時保存、プレビュー、タイルでの移動
+- 今回シートに出していないもの：ランクの説明（`RANK_SCHEMES`）、カテゴリ別の選択肢（外観・動作のチェック項目）。必要なら次の段階で
+
 ## 次の手順
+0. スプレッドシート化：GASの許可が出たら `docs/gas-guide.md` の 3.（公開）→ 4.（確認）。それまでに、シートの形や運用で気になる点があれば直す
 1. 各拠点に確認を送る：送る文面は `docs/store-questions.md`（石川小松・大阪門真・幸浦あて＋アキヒロが決めること a〜d）。返事を Claude に貼れば値を直す
 2. 幸浦で統合版（`?store=sachiura`）のCSVを使い始めるのは、上の幸浦あて①②の返事を反映してから
 3. スプレッドシート化（CLAUDE.md 4-3 の2）の前に、GASのWebアプリを社内限定で公開できるかを試す：手順は `docs/gas-precheck.md`（アキヒロ、5分程度）。結果で進め方を決める

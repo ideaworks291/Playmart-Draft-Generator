@@ -14,6 +14,9 @@
 //   --only=<対象名>                   … 対象を1つに絞る（例：--only=sachiura）
 //   --out=<フォルダ>                  … 保存先を tests/snapshots/ 以外にする（基準出力を上書きせずに、
 //                                        今の出力と基準出力の違いを git diff --no-index で見比べるため）
+//   --check --gas                     … GAS版の流れ全体（シートを作る → シートを読む → gas/Index.html に渡す）で
+//                                        生成した出力を、同じ基準出力と照合する（tests/gas-harness.js の偽のGASを使う）。
+//                                        ?store= などは GAS と同じく URL ではなく doGet のパラメータで渡す
 //
 // 前提：npm install 済み（jsdom を使う）
 
@@ -28,6 +31,20 @@ const SNAP_DIR = OUT ? path.resolve(OUT) : path.join(__dirname, 'snapshots');
 const CHECK = args.includes('--check');
 const UNIFIED = args.includes('--unified');
 const ONLY = (args.find(a => a.startsWith('--only=')) || '').slice('--only='.length);
+const GAS = args.includes('--gas');
+// GAS版：シートを1回だけ作り、以後の読み込みはすべてそのシートから（実際のGASと同じ流れ）
+let gasEnv = null;
+function gasPageHtml(query) {
+  if (!gasEnv) {
+    const { createGas } = require('./gas-harness');
+    gasEnv = createGas();
+    gasEnv.gas.setupMasterSheets();
+  }
+  const parameter = Object.fromEntries(new URLSearchParams(query));
+  const out = gasEnv.gas.doGet({ parameter });
+  if (/シートの書き方に誤り/.test(out.getContent())) throw new Error('GAS版がシートの誤りで開けません');
+  return out.getContent();
+}
 
 // 照合の対象。file/query は統合前の場所。unified は統合後に同じ出力が出るはずの場所。
 const TARGETS = {
@@ -67,9 +84,11 @@ const TARGETS = {
 
 // ===== ページ操作の部品（画面のボタンを押したのと同じ関数を呼ぶ） =====
 async function load(file, query) {
-  const html = fs.readFileSync(path.join(ROOT, file), 'utf-8');
+  const html = GAS ? gasPageHtml(query) : fs.readFileSync(path.join(ROOT, file), 'utf-8');
   const vc = new VirtualConsole(); // ページ内のconsole出力はテスト結果に混ぜない
-  const dom = new JSDOM(html, { url: `https://example.test/${query}`, runScripts: 'dangerously', virtualConsole: vc });
+  // GAS版のページはGoogleの枠の中（URLにパラメータが付かない場所）で開かれる
+  const url = GAS ? 'https://n-test.googleusercontent.com/userCodeAppPanel' : `https://example.test/${query}`;
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously', virtualConsole: vc });
   dom.window.alert = () => {};
   dom.window.confirm = () => true;
   if (dom.window.document.readyState !== 'complete') {
@@ -216,7 +235,7 @@ function firstDiff(a, b) {
     }
   }
   if (CHECK) {
-    console.log(`\n照合結果：一致 ${okCount} ／ 不一致・エラー ${ng}`);
+    console.log(`\n照合結果${GAS ? '（GAS版の流れ）' : ''}：一致 ${okCount} ／ 不一致・エラー ${ng}`);
     process.exit(ng ? 1 : 0);
   } else {
     console.log(`基準出力を ${written} ファイル保存しました（${path.relative(ROOT, SNAP_DIR)}）。エラー ${ng}`);
