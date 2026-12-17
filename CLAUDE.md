@@ -38,7 +38,7 @@
 ## 3. 現状のツール
 
 ### 3-1. 出品下書きジェネレーター（統合版 `index.html`）
-- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.16-unify-ad。2026-12-16 に統合版を main へ反映。ブランチ `fix/memo-paste-and-output` に v2026.12.18-memofix3（③メモ貼付と公開文の不具合修正、入力の取りこぼし、付属品・複数個口の復元。`docs/progress.md`）があり、main への反映は確認待ち。反映前の旧版にはタグ `before-unify`）
+- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.16-unify-ad。2026-12-16 に統合版を main へ反映。ブランチ `fix/memo-paste-and-output` に v2026.12.18-memofix4（③メモ貼付と公開文の不具合修正、入力の取りこぼし、付属品・複数個口の復元、西濃の個口サイズ・自由記入の注意・タグの並び。`docs/progress.md`）があり、main への反映は確認待ち。反映前の旧版にはタグ `before-unify`）
 - 2026-12 に通常版と幸浦版を1つに統合した（経緯・決定事項は `docs/progress.md`・`docs/wording-diff.md`）
 - 単体HTML。外部ライブラリは `encoding-japanese`（CSVのShift_JIS出力用、CDN読込）のみ
 - モード：① 動作確認モード ／ ② ヤフオク下書き（入力から）／ ③ ヤフオク下書き（メモ貼付）

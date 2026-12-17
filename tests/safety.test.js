@@ -12,6 +12,7 @@
 //   7. 入力の取りこぼし（2026-12-18 追加）：知らないカテゴリ・自由記入の「|」「／」・全角数字とカンマ・
 //      動作が空の警告・コピーの失敗
 //   8. 付属品チェック（三線・三味線）と複数個口の三辺が③で戻る（2026-12-18 追加）
+//   9. 西濃運輸の個口サイズは数字だけ・自由記入の注意のツールチップ・見出しのタグの並び（2026-12-18 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -396,6 +397,37 @@ function generateValid(p, store) {
       check(`${tag} ③ 選択肢に無い個口サイズは警告する`, res().textContent.includes('個口のサイズ「999サイズ」'), res().textContent);
     }
     check(`${tag} 8. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 9. 西濃運輸の個口サイズ・自由記入の注意・タグの並び（2026-12-18 追加：改善案 17・23・25番） =====
+  for (const store of STORES) {
+    const p = await load(`?store=${store}`);
+    const tag = `[${store}]`;
+    // 17：西濃運輸（使える拠点だけ）の複数個口のサイズ欄は数字だけ
+    if (p.g('STORE').carriers.includes('西濃運輸')) {
+      p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, '西濃運輸');
+      p.$('#multi-chk').checked = true; p.w.toggleMulti();
+      const el = p.$('.multi-size-row .multi-size-input');
+      el.value = 'ab１４０'; el.dispatchEvent(new p.w.Event('input'));
+      check(`${tag} 西濃運輸の個口サイズは数字だけになる（全角は半角に）`, el.tagName === 'INPUT' && el.value === '140', el.value);
+      const one = p.$('#size-input'); one.value = 'ｘ２００'; one.dispatchEvent(new p.w.Event('input'));
+      check(`${tag} 西濃運輸の単一サイズも全角を半角にする`, one.value === '200', one.value);
+    }
+    // 23：自由記入の欄にツールチップ（追加した行にも）
+    p.w.resetAll();
+    p.w.addFreeRow('app-free-list', 'app-free-input');
+    const tips = [...p.$$('.app-free-input'), ...p.$$('.op-free-input'), p.$('#acc-free')].map(i => i.title);
+    check(`${tag} 自由記入の欄に「<」などの注意のツールチップがある`, tips.length >= 4 && tips.every(t => t.includes('「<」') && t.includes('「&」')), tips.join(' | '));
+    // 25：見出し・注意文のタグの並び
+    for (const carrier of ['JITBOX', '直接引取のみ']) {
+      if (!p.g('STORE').carriers.includes(carrier)) continue;
+      p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, carrier);
+      ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.w.generate();
+      const h = p.g('yahooHTML');
+      check(`${tag} ${carrier}：「</FONT></B>」の並べ間違いが無い`, !!h && !h.includes('】の場合</FONT></B>') && !h.includes('負担となります。<BR></FONT></B>'), h ? '' : p.$('#out-yahoo').textContent);
+    }
     p.w.close();
   }
 

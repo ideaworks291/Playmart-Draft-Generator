@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix3</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix4</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -277,7 +277,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div id="app-free-list">
       <div class="free-row" style="display:flex;gap:6px;margin-bottom:4px">
         <button type="button" class="add-btn" onclick="addFreeRow('app-free-list','app-free-input')">＋</button>
-        <input type="text" class="app-free-input" placeholder="その他の外観（自由記入）" style="flex:1">
+        <input type="text" class="app-free-input" placeholder="その他の外観（自由記入）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="flex:1">
       </div>
     </div>
   </div>
@@ -322,7 +322,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       <div id="op-free-list" style="margin-top:8px">
         <div class="free-row" style="display:flex;gap:6px;margin-bottom:4px">
           <button type="button" class="add-btn" onclick="addFreeRow('op-free-list','op-free-input')">＋</button>
-          <input type="text" class="op-free-input" placeholder="その他の動作（自由記入）" style="flex:1">
+          <input type="text" class="op-free-input" placeholder="その他の動作（自由記入）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="flex:1">
         </div>
       </div>
     </div>
@@ -494,7 +494,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   </div>
   <!-- カテゴリ別の付属品チェック（現在は三線・三味線のみ）。ACC_OPTS_BY_CATから自動生成される -->
   <div id="acc-cat-chks" class="chk-group hidden" style="margin-top:8px"></div>
-  <input type="text" id="acc-free" placeholder="追加の付属品（例：ソフトケース）" style="margin-top:8px">
+  <input type="text" id="acc-free" placeholder="追加の付属品（例：ソフトケース）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="margin-top:8px">
 </div>
 
 </div><!-- /container (main-input-area) -->
@@ -980,7 +980,7 @@ const OP_OPTS = {
 const WORDING = {
   // ページ冒頭の初期保証バナー（保証のあるランクのみ表示）
   banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
-<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></B></TD></TR></TABLE></CENTER></TABLE>`,
+<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></FONT></B></TD></TR></TABLE></CENTER></TABLE>`,
 
   // 「発送・配送について」：通常配送（ゆうパック・佐川急便・ヤマト運輸）の本文。この後に初期動作保証（warranty）が続く
   shippingNormalBody: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
@@ -1140,7 +1140,7 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
   // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す。
   // 場所・受付時間・敷地の注意・集荷対応は拠点で変わりうるため STORE の値で組み立てる（空欄・false の文は出さない）
   pickupBlock: `<B><FONT COLOR=#cc0000>★</FONT><FONT COLOR=RED>必ずお読みください!!</FONT> 商品のお渡し方法につきまして</B><BR><HR>
-<FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
+<FONT SIZE=3><B>①【直接引取】の場合</B></FONT><BR>
 ・事前にご連絡の上、${STORE.pickupLocationText}にございます当方の倉庫までお引取にお越しください。<BR>
 ・ご落札から2週間以内でのお引取をお願いいたしております。<BR>
 ・${STORE.pickupHoursText}<BR>
@@ -1159,13 +1159,13 @@ ${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配
 
   // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける。車両・北海道の送料目安は STORE の値
   jitboxCharterBlock: `<BR><BR>
-<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</FONT></B><BR>
+<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</B></FONT><BR>
 <FONT COLOR=RED><B>・個人宅へのお届けはできません。取引ナビのお届け先欄には「法人名」やお店等の「屋号・商号」をご入力ください。<BR>
 ・ご落札後メッセージにて「①配送希望日時」「②日中確実にご対応が可能なお電話番号(携帯電話番号等)」をご連絡ください。<BR>
 ※9時～18時の間の3時間以上の幅で配送時間指定が可能です(ex.10～13時指定・13時～17時指定etc…)。配送の際のお立ち会いが必須となりますので、確実にお受け取りいただけます日時をご指定ください。(日曜の配送はご指定いただけません。)<BR>
 ・ご連絡確認のタイミング等によりましては、ご希望日時の配送指定をいたしかねる場合がございます。お日にちには余裕をもって、念のため第三候補くらいまでの日時をご指定ください。<BR>
 ・配送指定日時にお受け取りいただけず持ち戻りとなりました場合、商品は当方への返送となります。その場合、当方への返送料・再送料につきましてはお客様負担となります。<BR>
-・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></FONT></B>
+・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></B></FONT>
 ・取引ナビの「お届け方法」は必ず「JITBOXチャーター便」をお選びください。なお、商品代金に送料は含まれておりません。<BR>
 ${!STORE.jitboxVehicle ? '' : `・お届けは${STORE.jitboxVehicle}となります。${STORE.jitboxVehicle}が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
 ※階上等の「縦持ち」・人力による台車移動等の「横持ち」をはじめ、配送のオプションは原則ご利用いただけません。<BR>
@@ -1849,12 +1849,15 @@ function exclusiveCheck(el) {
   document.querySelectorAll('.op-base-chk').forEach(c => { if(c !== el) c.checked = false; });
 }
 
+// 自由記入の欄のツールチップ。記号はそのままHTMLに入るので、「<」などで表示が消えることがある（改善案23番。
+// 記号を文字として出す変換はしない：2026-12-18 決定。注意を目立たない形で出すだけにする）
+const FREE_TEXT_TIP = '「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）';
 function addFreeRow(listId, cls) {
   const list = document.getElementById(listId);
   const row = document.createElement('div');
   row.className = 'free-row';
   row.style.cssText = 'display:flex;gap:6px;margin-bottom:4px';
-  row.innerHTML = `<button type="button" class="del-btn" onclick="this.closest('.free-row').remove()">－</button><input type="text" class="${cls}" placeholder="自由記入" style="flex:1">`;
+  row.innerHTML = `<button type="button" class="del-btn" onclick="this.closest('.free-row').remove()">－</button><input type="text" class="${cls}" placeholder="自由記入" title="${FREE_TEXT_TIP}" style="flex:1">`;
   list.appendChild(row);
 }
 
@@ -1950,7 +1953,7 @@ function rebuildSizeInputElement(carrier) {
     el.id = 'size-input';
     el.placeholder = '例：140';
     el.autocomplete = 'off';
-    el.setAttribute('oninput', "this.value=this.value.replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
+    el.setAttribute('oninput', "this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
   }
   old.replaceWith(el);
@@ -2039,9 +2042,12 @@ function rebuildMultiSizeInput(row, carrier, prevValue) {
     el.type = 'text';
     el.className = 'multi-size-input';
     el.placeholder = '例：140';
+    el.autocomplete = 'off';
+    el.inputMode = 'numeric';
     el.style.cssText = 'width:80px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit';
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
-    el.addEventListener('input', updateMultiPreview);
+    // 単一サイズ欄（西濃運輸）と同じく数字だけにする。前は「abc」や全角もそのまま出品文に出た（改善案17番）
+    el.addEventListener('input', () => { el.value = toHalfNum(el.value).replace(/[^0-9]/g, ''); updateMultiPreview(); });
   }
   wrap.innerHTML = '';
   wrap.appendChild(el);
