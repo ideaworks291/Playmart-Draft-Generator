@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix4</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix5</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -147,13 +147,13 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </div>
 
 
-<button class="float-reset" onclick="resetAll();window.scrollTo({top:0,behavior:'smooth'})">↺ 次の商品へ</button>
+<button class="float-reset" onclick="if(confirmReset()){resetAll();window.scrollTo({top:0,behavior:'smooth'})}">↺ 次の商品へ</button>
 
 <div id="sticky-top">
 <header>
   <h1>PLAYMART 出品下書きジェネレーター</h1>
   <span id="header-store-name">石川小松店</span>
-  <button class="btn-reset" onclick="resetAll()">↺ リセット</button>
+  <button class="btn-reset" onclick="if(confirmReset())resetAll()">↺ リセット</button>
 </header>
 
 <div class="mode-tabs">
@@ -261,11 +261,11 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div id="string-height-input-area" class="hidden" style="margin-top:8px;gap:10px;flex-wrap:wrap">
       <div>
         <div style="font-size:11px;color:#888;margin-bottom:2px">1弦（高音側）mm</div>
-        <input type="text" id="string-height-1-input" placeholder="例：1.5" style="width:90px">
+        <input type="text" id="string-height-1-input" inputmode="decimal" placeholder="例：1.5" style="width:90px">
       </div>
       <div>
         <div style="font-size:11px;color:#888;margin-bottom:2px">最低音弦（低音側）mm</div>
-        <input type="text" id="string-height-low-input" placeholder="例：2.0" style="width:90px">
+        <input type="text" id="string-height-low-input" inputmode="decimal" placeholder="例：2.0" style="width:90px">
       </div>
     </div>
   </div>
@@ -335,7 +335,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 
   <div id="cymbal-diameter-area" class="sub-section hidden" style="padding-bottom:12px;margin-bottom:12px;border-bottom:0.5px solid #eee">
     <span class="lbl">直径（cm）</span>
-    <input type="text" id="cymbal-diameter-input" placeholder="例：40" oninput="this.style.borderColor='';this.style.background='';updateCymbalDiameterPreview()">
+    <input type="text" id="cymbal-diameter-input" inputmode="decimal" placeholder="例：40" oninput="this.style.borderColor='';this.style.background='';updateCymbalDiameterPreview()">
     <div id="cymbal-diameter-preview" style="font-size:11px;color:#888;margin-top:4px"></div>
   </div>
 
@@ -397,7 +397,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   <div id="size-normal-area" class="sub-section">
     <div>
       <span class="lbl">サイズ</span>
-      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
+      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
     </div>
     <div style="margin-top:10px">
       <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px">
@@ -407,15 +407,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">H</span>
-            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">W</span>
-            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">D</span>
-            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
         </div>
       </div>
@@ -425,13 +425,13 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <input type="checkbox" id="drum-diameter-chk" onchange="toggleDrumDiameter()"> 直径を記載する（スネアドラム等）
       </label>
       <div id="drum-diameter-input-area" class="hidden" style="margin-top:8px">
-        <input type="text" id="drum-diameter-input" placeholder="例：36" oninput="this.style.borderColor='';this.style.background='';updateDrumDiameterPreview()">
+        <input type="text" id="drum-diameter-input" inputmode="decimal" placeholder="例：36" oninput="this.style.borderColor='';this.style.background='';updateDrumDiameterPreview()">
         <div id="drum-diameter-preview" style="font-size:11px;color:#888;margin-top:4px"></div>
       </div>
     </div>
     <div id="weight-area" style="margin-top:10px">
       <span class="lbl"><label><input type="checkbox" id="weight-chk" onchange="toggleWeight()"> 重量を記載する</label></span>
-      <input type="text" id="weight-input" placeholder="例：2.4" class="hidden" style="margin-top:4px">
+      <input type="text" id="weight-input" inputmode="decimal" placeholder="例：2.4" class="hidden" style="margin-top:4px">
     </div>
   </div>
 
@@ -446,40 +446,40 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">H</span>
-        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">W</span>
-        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">D</span>
-        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
     </div>
     <div style="margin-top:10px">
       <span class="lbl"><label><input type="checkbox" id="jitbox-weight-chk" onchange="toggleJitboxWeight()"> 重量を記載する</label></span>
-      <input type="text" id="jitbox-weight-input" placeholder="例：85" class="hidden" style="margin-top:4px">
+      <input type="text" id="jitbox-weight-input" inputmode="decimal" placeholder="例：85" class="hidden" style="margin-top:4px">
     </div>
     <div id="jitbox-box2-area" class="hidden" style="margin-top:14px;padding-top:14px;border-top:0.5px solid #eee">
       <div style="font-size:12px;color:#888;margin-bottom:4px">JITBOX②</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">H</span>
-          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">W</span>
-          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">D</span>
-          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
       </div>
       <div style="margin-top:10px">
         <span class="lbl"><label><input type="checkbox" id="jitbox2-weight-chk" onchange="toggleJitbox2Weight()"> 重量を記載する</label></span>
-        <input type="text" id="jitbox2-weight-input" placeholder="例：85" class="hidden" style="margin-top:4px">
+        <input type="text" id="jitbox2-weight-input" inputmode="decimal" placeholder="例：85" class="hidden" style="margin-top:4px">
       </div>
     </div>
     <div style="font-size:11px;color:#888;margin-top:6px">選択中の配送方法（JITBOX／直接引取のみ）に応じたサイズ表記が自動出力されます。</div>
@@ -1394,7 +1394,9 @@ function onShamisenTypeChange() {
     l.classList.toggle('selected', !!l.querySelector('input:checked'));
   });
   buildShamisenSpecs();
+  const st = captureChkState();
   buildChks(); // 部位名称（外装の場所）を種別に合わせて作り直す
+  restoreChkState(st); // 三味線⇔三線で同じ項目のチェックは残す
   buildAccCatChks(); // 付属品の名称も種別に合わせて作り直す（撥／爪 など）
 }
 
@@ -1456,11 +1458,37 @@ function setInternalFormat(fmt) {
 
 function onGuitarTypeChange() {
   guitarType = document.querySelector('input[name="guitar-type"]:checked').value;
+  const st = captureChkState();
   buildChks();
+  restoreChkState(st); // エレキ⇔アコースティックで同じ項目のチェックは残す
+}
+
+// 選択肢を作り直す前後で、同じ名前の項目のチェック（外装の場所も）を引き継ぐ。種別の切替で使う
+function captureChkState() {
+  return {
+    app: [...document.querySelectorAll('.ach:checked')].map(c => ({ v: c.value, locs: [...(c.closest('.loc-row')?.querySelectorAll('.loc-btn.active') || [])].map(b => b.dataset.loc) })),
+    op: [...document.querySelectorAll('.och:checked')].map(c => c.value),
+    base: [...document.querySelectorAll('.op-base-chk:checked')].map(c => c.value),
+  };
+}
+function restoreChkState(st) {
+  st.app.forEach(({ v, locs }) => {
+    const c = [...document.querySelectorAll('.ach')].find(x => x.value === v);
+    if(!c) return;
+    c.checked = true;
+    const row = c.closest('.loc-row');
+    if(row) locs.forEach(l => { const b = row.querySelector(`.loc-btn[data-loc="${escAttr(l)}"]`); if(b) b.classList.add('active'); });
+  });
+  st.op.forEach(v => { const c = [...document.querySelectorAll('.och')].find(x => x.value === v); if(c) c.checked = true; });
+  const bases = [...document.querySelectorAll('.op-base-chk')];
+  if(st.base.length && st.base.every(v => bases.some(b => b.value === v))) bases.forEach(b => { b.checked = st.base.includes(b.value); });
 }
 
 function selCat(btn) {
   const prevCat = currentCat;
+  // 同じカテゴリを押し直しただけなら何もしない。前はチェック・種別・弦高などが全部作り直されて消えていた
+  // （カテゴリ別の既定は resetAll が戻すので、ここで作り直す必要はない）
+  if(btn.dataset.v === prevCat && btn.classList.contains('active')) return;
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   currentCat = btn.dataset.v;
@@ -1953,6 +1981,7 @@ function rebuildSizeInputElement(carrier) {
     el.id = 'size-input';
     el.placeholder = '例：140';
     el.autocomplete = 'off';
+    el.inputMode = 'numeric';
     el.setAttribute('oninput', "this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
   }
@@ -2193,8 +2222,10 @@ function normalizeFreeText(text) {
   if (!text) return text;
   const rules = [
     // 存在表現の言い換え（先に長い表現から処理）
-    [/見受けられます/g, 'あります'],
-    [/見られます/g, 'あります'],
+    // 「傷が見受けられます」→「傷があります」。ただし「〜と見受けられます」「〜ように見られます」は
+    // 「〜とあります」になって意味が通らないので、そのまま残す
+    [/(と|ように)?見受けられます/g, (m, keep) => keep ? m : 'あります'],
+    [/(と|ように)?見られます/g, (m, keep) => keep ? m : 'あります'],
     [/有ります/g, 'あります'],
     // 丁寧語（謙譲語）→常用のですます調
     [/がございます/g, 'があります'], // 存在表現の「ございます」（例：傷がございます）
@@ -2455,9 +2486,12 @@ function generate() {
   if((carrier === 'ゆうパック' || carrier === '佐川急便' || carrier === 'ヤマト運輸' || carrier === '西濃運輸') && !sizeVal && !(multiChkEarly && multiValEarly)) {
     document.getElementById('size-input').style.borderColor = '#c00';
     document.getElementById('size-input').style.background = '#fff0f0';
-    document.getElementById('size-input').placeholder = '※サイズを入力してください';
+    if(document.getElementById('size-input').tagName !== 'SELECT') document.getElementById('size-input').placeholder = '※サイズを入力してください';
     document.getElementById('size-input').focus();
-    clearOutputsWithError(`サイズが未入力のため生成できませんでした。${carrier}のサイズを入力してから、もう一度生成してください。`);
+    const sizeIsSelect = document.getElementById('size-input').tagName === 'SELECT';
+    clearOutputsWithError(sizeIsSelect
+      ? `サイズが選ばれていないため生成できませんでした。${carrier}のサイズを選んでから、もう一度生成してください。`
+      : `サイズが未入力のため生成できませんでした。${carrier}のサイズを入力してから、もう一度生成してください。`);
     return;
   }
   // サイズの範囲チェック（明らかな入力ミスの検出）。単一サイズ指定時のみ対象（複数個口は対象外）。
@@ -2604,6 +2638,11 @@ function generate() {
   if(noSoundLine) opLines += `・★${noSoundLine}<BR>\n`;
   // 動作の項目が1つも無いと、◆動作◆が見出しだけになる（管楽器・ドラムなど基本項目の無いカテゴリ）。
   // 出力は変えずに警告だけ出す（改善案16番）
+  {
+    const soundOk = opBase.some(o => o.startsWith('出音確認済'));
+    const soundNg = opBase.some(o => o === '出音しませんでした。' || o === '出音しません。') || (noSoundChk && !noSoundPart);
+    if(soundOk && soundNg) lastGenWarnings.push('「出音確認済」と、部位の無い「出音しませんでした」が両方付いています。どちらか一方にするか、出音しない部位を入れてください');
+  }
   if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
   // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
   // ここでは足さない（重複表示を避けるため。B-4）
@@ -2819,6 +2858,7 @@ function copyToClipboard(text, btnId) {
   try { ok = document.execCommand('copy') !== false; } catch(e) { ok = false; }
   document.body.removeChild(ta);
   if(ok) {
+    unsavedInput = false;
     btn.textContent = 'コピーしました！';
     btn.classList.add('btn-ok');
     setTimeout(()=>{btn.textContent=orig;btn.classList.remove('btn-ok');},2000);
@@ -2955,6 +2995,7 @@ function addToConfirmedList() {
   } else {
     confirmedItems.push({...lastGeneratedItem});
   }
+  unsavedInput = false; // リストに入れた商品は「コピー済み」と同じ扱い（次の商品へで確認を出さない）
   saveConfirmedItemsToStorage();
   renderConfirmedList();
 }
@@ -3068,6 +3109,14 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape' && !document.getElementById('preview-modal').classList.contains('hidden')) closePreview();
 });
 
+// 「次の商品へ」「リセット」は触れただけで入力が全部消えるため、まだコピーしていない入力があるときだけ確認する
+// （2026-12-18 決定。コピー済みなら今までどおりすぐ消える＝1商品ごとのクリックは増えない）。
+// 入力欄・ボタンを触ると「未コピー」、コピーに成功すると「コピー済み」、リセットで「なし」に戻る
+let unsavedInput = false;
+function confirmReset() {
+  if(!unsavedInput) return true;
+  return confirm('まだコピーしていない入力があります。消して次の商品へ進みますか？');
+}
 function resetAll() {
   // カテゴリは保持（連続で同じカテゴリを扱うことが多いため）
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
@@ -3220,6 +3269,7 @@ function resetAll() {
   document.getElementById('paste-input').value = '';
   document.getElementById('parse-result').textContent = '';
   document.getElementById('shipping-summary').classList.add('hidden');
+  unsavedInput = false;
 }
 
 buildChks();
@@ -3234,6 +3284,17 @@ document.getElementById('weight-input').classList.add('hidden');
 // 例：JITBOXが復元されているのに通常サイズ欄が表示され、作業者がそこへ入力してしまい、
 //     生成するとJITBOXの内容が出力される、という事故につながる。
 // これを防ぐため、読込時に選択状態を正としてUIを明示的に同期させる。
+function watchUnsavedInput() {
+  ['main-input-area', 'paste-mode-area'].forEach(id => {
+    const area = document.getElementById(id);
+    if(!area) return;
+    const mark = () => { unsavedInput = true; };
+    area.addEventListener('input', mark, true);
+    area.addEventListener('change', mark, true);
+    area.addEventListener('click', e => { if(e.target.closest('button')) mark(); }, true);
+  });
+}
+
 function syncUIOnLoad() {
   onCarrierChange();
   updateCarrierColor();
@@ -3249,6 +3310,7 @@ function syncUIOnLoad() {
   toggleOpSection();
 }
 syncUIOnLoad();
+watchUnsavedInput();
 
 // CSV連携機能の一時停止中は、関連するUIカードを隠す。
 // (要素自体はDOMに残しているので、フラグをtrueに戻せばそのまま復活する)

@@ -13,6 +13,8 @@
 //      動作が空の警告・コピーの失敗
 //   8. 付属品チェック（三線・三味線）と複数個口の三辺が③で戻る（2026-12-18 追加）
 //   9. 西濃運輸の個口サイズは数字だけ・自由記入の注意のツールチップ・見出しのタグの並び（2026-12-18 追加）
+//  10. 使いにくさ：コピー前だけリセットを確認・出音の矛盾の警告・押し直しや種別切替でチェックを残す・
+//      サイズのエラー文・「と見受けられます」・数字キーボード（2026-12-18 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -428,6 +430,64 @@ function generateValid(p, store) {
       const h = p.g('yahooHTML');
       check(`${tag} ${carrier}：「</FONT></B>」の並べ間違いが無い`, !!h && !h.includes('】の場合</FONT></B>') && !h.includes('負担となります。<BR></FONT></B>'), h ? '' : p.$('#out-yahoo').textContent);
     }
+    p.w.close();
+  }
+
+  // ===== 10. 使いにくさの修正（2026-12-18 追加） =====
+  for (const store of STORES) {
+    const p = await load(`?store=${store}`);
+    const tag = `[${store}]`;
+    let asked = 0, answer = true;
+    p.w.confirm = () => { asked++; return answer; };
+    // jsdom ではクリップボードが使えないので、コピー成功のときと同じく「コピー済み」にするだけの代わりを置く
+    p.w.copyToClipboard = () => { p.w.eval('unsavedInput = false'); return true; };
+    const click = el => el.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    const nextBtn = p.$('.float-reset');
+
+    // 「次の商品へ」：コピーしていない入力があるときだけ確認
+    p.w.resetAll(); asked = 0;
+    click(nextBtn);
+    check(`${tag} 入力が無ければ「次の商品へ」で確認しない`, asked === 0);
+    click(p.$('.cat-btn[data-v="speaker"]'));
+    answer = false; click(nextBtn);
+    check(`${tag} コピーしていない入力があれば確認し、「キャンセル」なら消さない`, asked === 1 && p.g('currentCat') === 'speaker' && p.g('unsavedInput') === true);
+    setSize(p); p.w.generate(); p.w.copyToClipboard(p.g('yahooHTML'), 'btn-yahoo');
+    asked = 0; answer = true; click(nextBtn);
+    check(`${tag} コピーした後は確認しないで消える`, asked === 0 && p.g('unsavedInput') === false);
+
+    // 出音の矛盾（部位なしのときだけ警告）
+    p.w.resetAll(); selCat(p, 'audio'); selRank(p, 'G'); setSize(p);
+    p.$$('.op-base-chk').forEach(c => { c.checked = c.value === '出音確認済です。' || c.value === '出音しませんでした。'; });
+    p.w.generate();
+    check(`${tag} 「出音確認済」と「出音しませんでした」が両方なら警告`, !!p.g('yahooHTML') && p.$('#gen-warning').textContent.includes('出音確認済'));
+    p.$$('.op-base-chk').forEach(c => { c.checked = c.value === '出音確認済です。'; });
+    p.$('#no-sound-chk').checked = true; p.w.toggleNoSound(); p.$('#no-sound-part').value = '右チャンネル'; p.w.generate();
+    check(`${tag} 部位付きの「出音しませんでした」なら警告しない`, !p.$('#gen-warning').textContent.includes('出音確認済'));
+
+    // 同じカテゴリの押し直し・種別の切替でチェックが残る
+    p.w.resetAll(); selCat(p, 'guitar');
+    p.$('input[name="guitar-type"][value="acoustic"]').checked = true; p.w.onGuitarTypeChange();
+    const keep = p.$$('.ach')[0]; keep.checked = true;
+    selCat(p, 'guitar');
+    check(`${tag} 同じカテゴリを押し直してもチェックと種別が残る`, keep.isConnected && keep.checked && p.g('guitarType') === 'acoustic');
+    const v = keep.value;
+    p.$('input[name="guitar-type"][value="electric"]').checked = true; p.w.onGuitarTypeChange();
+    const after = p.$$('.ach').find(c => c.value === v);
+    check(`${tag} 種別を切り替えても同じ項目のチェックは残る`, !after || after.checked, v);
+
+    // プルダウンのときのサイズのエラー文
+    p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, p.g('STORE').defaultCarrier); p.$('#size-input').value = ''; p.w.generate();
+    const sizeMsg = p.$('#out-yahoo').textContent;
+    check(`${tag} サイズ未選択のエラー文が欄の形に合う`, p.$('#size-input').tagName === 'SELECT' ? sizeMsg.includes('選んで') : sizeMsg.includes('入力して'), sizeMsg);
+
+    // 自由記入の言い換え
+    check(`${tag} 「〜と見受けられます」は言い換えない`, p.w.normalizeFreeText('使用に問題ないと見受けられます') === '使用に問題ないと見受けられます'
+      && p.w.normalizeFreeText('傷が見受けられます') === '傷があります' && p.w.normalizeFreeText('劣化しているように見られます') === '劣化しているように見られます');
+
+    // 数字キーボード
+    const numIds = ['size-input', 'weight-input', 'normal-dim-h', 'jitbox-h', 'jitbox-weight-input', 'cymbal-diameter-input'];
+    check(`${tag} 数値の欄に inputmode が付いている`, numIds.filter(id => p.$('#' + id).tagName === 'INPUT').every(id => ['numeric', 'decimal'].includes(p.$('#' + id).inputMode || p.$('#' + id).getAttribute('inputmode'))),
+      numIds.map(id => `${id}=${p.$('#' + id).getAttribute('inputmode')}`).join(' '));
     p.w.close();
   }
 
