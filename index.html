@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify-ad</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix5</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -147,13 +147,13 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </div>
 
 
-<button class="float-reset" onclick="resetAll();window.scrollTo({top:0,behavior:'smooth'})">↺ 次の商品へ</button>
+<button class="float-reset" onclick="if(confirmReset()){resetAll();window.scrollTo({top:0,behavior:'smooth'})}">↺ 次の商品へ</button>
 
 <div id="sticky-top">
 <header>
   <h1>PLAYMART 出品下書きジェネレーター</h1>
   <span id="header-store-name">石川小松店</span>
-  <button class="btn-reset" onclick="resetAll()">↺ リセット</button>
+  <button class="btn-reset" onclick="if(confirmReset())resetAll()">↺ リセット</button>
 </header>
 
 <div class="mode-tabs">
@@ -261,11 +261,11 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div id="string-height-input-area" class="hidden" style="margin-top:8px;gap:10px;flex-wrap:wrap">
       <div>
         <div style="font-size:11px;color:#888;margin-bottom:2px">1弦（高音側）mm</div>
-        <input type="text" id="string-height-1-input" placeholder="例：1.5" style="width:90px">
+        <input type="text" id="string-height-1-input" inputmode="decimal" placeholder="例：1.5" style="width:90px">
       </div>
       <div>
         <div style="font-size:11px;color:#888;margin-bottom:2px">最低音弦（低音側）mm</div>
-        <input type="text" id="string-height-low-input" placeholder="例：2.0" style="width:90px">
+        <input type="text" id="string-height-low-input" inputmode="decimal" placeholder="例：2.0" style="width:90px">
       </div>
     </div>
   </div>
@@ -277,7 +277,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div id="app-free-list">
       <div class="free-row" style="display:flex;gap:6px;margin-bottom:4px">
         <button type="button" class="add-btn" onclick="addFreeRow('app-free-list','app-free-input')">＋</button>
-        <input type="text" class="app-free-input" placeholder="その他の外観（自由記入）" style="flex:1">
+        <input type="text" class="app-free-input" placeholder="その他の外観（自由記入）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="flex:1">
       </div>
     </div>
   </div>
@@ -322,7 +322,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       <div id="op-free-list" style="margin-top:8px">
         <div class="free-row" style="display:flex;gap:6px;margin-bottom:4px">
           <button type="button" class="add-btn" onclick="addFreeRow('op-free-list','op-free-input')">＋</button>
-          <input type="text" class="op-free-input" placeholder="その他の動作（自由記入）" style="flex:1">
+          <input type="text" class="op-free-input" placeholder="その他の動作（自由記入）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="flex:1">
         </div>
       </div>
     </div>
@@ -335,7 +335,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 
   <div id="cymbal-diameter-area" class="sub-section hidden" style="padding-bottom:12px;margin-bottom:12px;border-bottom:0.5px solid #eee">
     <span class="lbl">直径（cm）</span>
-    <input type="text" id="cymbal-diameter-input" placeholder="例：40" oninput="this.style.borderColor='';this.style.background='';updateCymbalDiameterPreview()">
+    <input type="text" id="cymbal-diameter-input" inputmode="decimal" placeholder="例：40" oninput="this.style.borderColor='';this.style.background='';updateCymbalDiameterPreview()">
     <div id="cymbal-diameter-preview" style="font-size:11px;color:#888;margin-top:4px"></div>
   </div>
 
@@ -397,7 +397,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   <div id="size-normal-area" class="sub-section">
     <div>
       <span class="lbl">サイズ</span>
-      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
+      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
     </div>
     <div style="margin-top:10px">
       <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px">
@@ -407,15 +407,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">H</span>
-            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">W</span>
-            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">D</span>
-            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
         </div>
       </div>
@@ -425,13 +425,13 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <input type="checkbox" id="drum-diameter-chk" onchange="toggleDrumDiameter()"> 直径を記載する（スネアドラム等）
       </label>
       <div id="drum-diameter-input-area" class="hidden" style="margin-top:8px">
-        <input type="text" id="drum-diameter-input" placeholder="例：36" oninput="this.style.borderColor='';this.style.background='';updateDrumDiameterPreview()">
+        <input type="text" id="drum-diameter-input" inputmode="decimal" placeholder="例：36" oninput="this.style.borderColor='';this.style.background='';updateDrumDiameterPreview()">
         <div id="drum-diameter-preview" style="font-size:11px;color:#888;margin-top:4px"></div>
       </div>
     </div>
     <div id="weight-area" style="margin-top:10px">
       <span class="lbl"><label><input type="checkbox" id="weight-chk" onchange="toggleWeight()"> 重量を記載する</label></span>
-      <input type="text" id="weight-input" placeholder="例：2.4" class="hidden" style="margin-top:4px">
+      <input type="text" id="weight-input" inputmode="decimal" placeholder="例：2.4" class="hidden" style="margin-top:4px">
     </div>
   </div>
 
@@ -446,40 +446,40 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">H</span>
-        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">W</span>
-        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">D</span>
-        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
     </div>
     <div style="margin-top:10px">
       <span class="lbl"><label><input type="checkbox" id="jitbox-weight-chk" onchange="toggleJitboxWeight()"> 重量を記載する</label></span>
-      <input type="text" id="jitbox-weight-input" placeholder="例：85" class="hidden" style="margin-top:4px">
+      <input type="text" id="jitbox-weight-input" inputmode="decimal" placeholder="例：85" class="hidden" style="margin-top:4px">
     </div>
     <div id="jitbox-box2-area" class="hidden" style="margin-top:14px;padding-top:14px;border-top:0.5px solid #eee">
       <div style="font-size:12px;color:#888;margin-bottom:4px">JITBOX②</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">H</span>
-          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">W</span>
-          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">D</span>
-          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
       </div>
       <div style="margin-top:10px">
         <span class="lbl"><label><input type="checkbox" id="jitbox2-weight-chk" onchange="toggleJitbox2Weight()"> 重量を記載する</label></span>
-        <input type="text" id="jitbox2-weight-input" placeholder="例：85" class="hidden" style="margin-top:4px">
+        <input type="text" id="jitbox2-weight-input" inputmode="decimal" placeholder="例：85" class="hidden" style="margin-top:4px">
       </div>
     </div>
     <div style="font-size:11px;color:#888;margin-top:6px">選択中の配送方法（JITBOX／直接引取のみ）に応じたサイズ表記が自動出力されます。</div>
@@ -494,7 +494,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   </div>
   <!-- カテゴリ別の付属品チェック（現在は三線・三味線のみ）。ACC_OPTS_BY_CATから自動生成される -->
   <div id="acc-cat-chks" class="chk-group hidden" style="margin-top:8px"></div>
-  <input type="text" id="acc-free" placeholder="追加の付属品（例：ソフトケース）" style="margin-top:8px">
+  <input type="text" id="acc-free" placeholder="追加の付属品（例：ソフトケース）" title="「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）" style="margin-top:8px">
 </div>
 
 </div><!-- /container (main-input-area) -->
@@ -503,6 +503,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <div class="container" id="output-area-container">
 <div class="card" id="output-card" style="display:flex;flex-direction:column">
   <div class="card-title">出力</div>
+  <div id="gen-warning" class="hidden" style="order:1;margin-bottom:10px;padding:8px 10px;background:#FFF4E5;border-left:4px solid #c60;color:#8a4500;font-size:12px"></div>
 
   <div id="output-yahoo-block" class="hidden" style="margin-bottom:10px;order:2">
     <div class="sub-title" style="margin-bottom:6px">① ヤフオク用HTML</div>
@@ -979,7 +980,7 @@ const OP_OPTS = {
 const WORDING = {
   // ページ冒頭の初期保証バナー（保証のあるランクのみ表示）
   banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
-<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></B></TD></TR></TABLE></CENTER></TABLE>`,
+<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></FONT></B></TD></TR></TABLE></CENTER></TABLE>`,
 
   // 「発送・配送について」：通常配送（ゆうパック・佐川急便・ヤマト運輸）の本文。この後に初期動作保証（warranty）が続く
   shippingNormalBody: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
@@ -1139,7 +1140,7 @@ JITBOXでの配送による荷受トラブルが増えております。<BR>
   // 商品のお渡し方法（①直接引取）。JITBOX・直接引取のみで商品詳細の直後に出す。
   // 場所・受付時間・敷地の注意・集荷対応は拠点で変わりうるため STORE の値で組み立てる（空欄・false の文は出さない）
   pickupBlock: `<B><FONT COLOR=#cc0000>★</FONT><FONT COLOR=RED>必ずお読みください!!</FONT> 商品のお渡し方法につきまして</B><BR><HR>
-<FONT SIZE=3><B>①【直接引取】の場合</FONT></B><BR>
+<FONT SIZE=3><B>①【直接引取】の場合</B></FONT><BR>
 ・事前にご連絡の上、${STORE.pickupLocationText}にございます当方の倉庫までお引取にお越しください。<BR>
 ・ご落札から2週間以内でのお引取をお願いいたしております。<BR>
 ・${STORE.pickupHoursText}<BR>
@@ -1158,13 +1159,13 @@ ${!STORE.pickupCarrierCollect ? '' : `・また、ご落札者様側にて手配
 
   // 商品のお渡し方法（②JITBOXチャーター便）。JITBOXのときだけ①の後に続ける。車両・北海道の送料目安は STORE の値
   jitboxCharterBlock: `<BR><BR>
-<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</FONT></B><BR>
+<FONT SIZE=3><B>②【JITBOXチャーター便】の場合</B></FONT><BR>
 <FONT COLOR=RED><B>・個人宅へのお届けはできません。取引ナビのお届け先欄には「法人名」やお店等の「屋号・商号」をご入力ください。<BR>
 ・ご落札後メッセージにて「①配送希望日時」「②日中確実にご対応が可能なお電話番号(携帯電話番号等)」をご連絡ください。<BR>
 ※9時～18時の間の3時間以上の幅で配送時間指定が可能です(ex.10～13時指定・13時～17時指定etc…)。配送の際のお立ち会いが必須となりますので、確実にお受け取りいただけます日時をご指定ください。(日曜の配送はご指定いただけません。)<BR>
 ・ご連絡確認のタイミング等によりましては、ご希望日時の配送指定をいたしかねる場合がございます。お日にちには余裕をもって、念のため第三候補くらいまでの日時をご指定ください。<BR>
 ・配送指定日時にお受け取りいただけず持ち戻りとなりました場合、商品は当方への返送となります。その場合、当方への返送料・再送料につきましてはお客様負担となります。<BR>
-・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></FONT></B>
+・配送が完了しない・連絡が繋がらない等、正常なお取引の継続が不可能であると判断いたしました場合等、お取引のキャンセルとさせていただきます。その際の返送料や各種手数料につきましてはお客様負担となります。<BR></B></FONT>
 ・取引ナビの「お届け方法」は必ず「JITBOXチャーター便」をお選びください。なお、商品代金に送料は含まれておりません。<BR>
 ${!STORE.jitboxVehicle ? '' : `・お届けは${STORE.jitboxVehicle}となります。${STORE.jitboxVehicle}が進入できない場所には配送できません。またお届けは建物1階の段差がないところまでとなります。<BR>
 ※階上等の「縦持ち」・人力による台車移動等の「横持ち」をはじめ、配送のオプションは原則ご利用いただけません。<BR>
@@ -1393,7 +1394,9 @@ function onShamisenTypeChange() {
     l.classList.toggle('selected', !!l.querySelector('input:checked'));
   });
   buildShamisenSpecs();
+  const st = captureChkState();
   buildChks(); // 部位名称（外装の場所）を種別に合わせて作り直す
+  restoreChkState(st); // 三味線⇔三線で同じ項目のチェックは残す
   buildAccCatChks(); // 付属品の名称も種別に合わせて作り直す（撥／爪 など）
 }
 
@@ -1442,6 +1445,7 @@ function onViolinTypeChange() {
 }
 let yahooHTML = '', internalText = '';
 let internalTextCompact = '', internalTextLegacy = '';
+let lastGenWarnings = []; // 生成はできたが確かめてほしいこと（出力欄の上と③の結果に出す）
 let internalFormat = 'compact';
 
 function setInternalFormat(fmt) {
@@ -1454,11 +1458,37 @@ function setInternalFormat(fmt) {
 
 function onGuitarTypeChange() {
   guitarType = document.querySelector('input[name="guitar-type"]:checked').value;
+  const st = captureChkState();
   buildChks();
+  restoreChkState(st); // エレキ⇔アコースティックで同じ項目のチェックは残す
+}
+
+// 選択肢を作り直す前後で、同じ名前の項目のチェック（外装の場所も）を引き継ぐ。種別の切替で使う
+function captureChkState() {
+  return {
+    app: [...document.querySelectorAll('.ach:checked')].map(c => ({ v: c.value, locs: [...(c.closest('.loc-row')?.querySelectorAll('.loc-btn.active') || [])].map(b => b.dataset.loc) })),
+    op: [...document.querySelectorAll('.och:checked')].map(c => c.value),
+    base: [...document.querySelectorAll('.op-base-chk:checked')].map(c => c.value),
+  };
+}
+function restoreChkState(st) {
+  st.app.forEach(({ v, locs }) => {
+    const c = [...document.querySelectorAll('.ach')].find(x => x.value === v);
+    if(!c) return;
+    c.checked = true;
+    const row = c.closest('.loc-row');
+    if(row) locs.forEach(l => { const b = row.querySelector(`.loc-btn[data-loc="${escAttr(l)}"]`); if(b) b.classList.add('active'); });
+  });
+  st.op.forEach(v => { const c = [...document.querySelectorAll('.och')].find(x => x.value === v); if(c) c.checked = true; });
+  const bases = [...document.querySelectorAll('.op-base-chk')];
+  if(st.base.length && st.base.every(v => bases.some(b => b.value === v))) bases.forEach(b => { b.checked = st.base.includes(b.value); });
 }
 
 function selCat(btn) {
   const prevCat = currentCat;
+  // 同じカテゴリを押し直しただけなら何もしない。前はチェック・種別・弦高などが全部作り直されて消えていた
+  // （カテゴリ別の既定は resetAll が戻すので、ここで作り直す必要はない）
+  if(btn.dataset.v === prevCat && btn.classList.contains('active')) return;
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   currentCat = btn.dataset.v;
@@ -1467,6 +1497,9 @@ function selCat(btn) {
   // 別カテゴリ向けに書いた自由記入（例：ギターの「ネックに反りあり」）が
   // 次のカテゴリの商品にそのまま残ってしまう事故を防ぐため。
   if(prevCat !== currentCat) {
+    // 動作の専用欄（管楽器の固着・戻り、出音しない部位）も消す。隠れたまま残ると、別カテゴリの出品文に出てしまう
+    ['no-kotchaku-chk','modori-chk','kotchaku-chk','no-sound-chk'].forEach(id => { const el = document.getElementById(id); if(el) el.checked = false; });
+    ['modori-part','kotchaku-part','no-sound-part'].forEach(id => { const el = document.getElementById(id); if(el) { el.value = ''; el.disabled = true; } });
     ['app-free-list','op-free-list'].forEach(id => {
       const list = document.getElementById(id);
       if(!list) return;
@@ -1680,6 +1713,11 @@ const GROUP_B_ITEMS = [
   'スプリングカバーが欠品しています。',
   'トラスロッドカバーが欠品しています。',
   '弦が欠品しています。',
+  // アコースティック専用（2026-12-17 登録漏れを修正）
+  'サウンドホール周辺に割れがあります。',
+  'ブリッジに浮きまたは剥がれがあります。',
+  'サドルに摩耗があります。',
+  'トップ板（表板）に割れがあります。',
   'タンポの劣化またはべたつきがあります。',
   'タンポに破れがあります。',
   'ジョイント部のコルクが劣化しています。',
@@ -1839,12 +1877,15 @@ function exclusiveCheck(el) {
   document.querySelectorAll('.op-base-chk').forEach(c => { if(c !== el) c.checked = false; });
 }
 
+// 自由記入の欄のツールチップ。記号はそのままHTMLに入るので、「<」などで表示が消えることがある（改善案23番。
+// 記号を文字として出す変換はしない：2026-12-18 決定。注意を目立たない形で出すだけにする）
+const FREE_TEXT_TIP = '「&lt;」「&gt;」「&amp;」を使うと、出品文で表示が消えたり崩れたりすることがあります（HTMLの記号として読まれるため）';
 function addFreeRow(listId, cls) {
   const list = document.getElementById(listId);
   const row = document.createElement('div');
   row.className = 'free-row';
   row.style.cssText = 'display:flex;gap:6px;margin-bottom:4px';
-  row.innerHTML = `<button type="button" class="del-btn" onclick="this.closest('.free-row').remove()">－</button><input type="text" class="${cls}" placeholder="自由記入" style="flex:1">`;
+  row.innerHTML = `<button type="button" class="del-btn" onclick="this.closest('.free-row').remove()">－</button><input type="text" class="${cls}" placeholder="自由記入" title="${FREE_TEXT_TIP}" style="flex:1">`;
   list.appendChild(row);
 }
 
@@ -1940,7 +1981,8 @@ function rebuildSizeInputElement(carrier) {
     el.id = 'size-input';
     el.placeholder = '例：140';
     el.autocomplete = 'off';
-    el.setAttribute('oninput', "this.value=this.value.replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
+    el.inputMode = 'numeric';
+    el.setAttribute('oninput', "this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
   }
   old.replaceWith(el);
@@ -2029,9 +2071,12 @@ function rebuildMultiSizeInput(row, carrier, prevValue) {
     el.type = 'text';
     el.className = 'multi-size-input';
     el.placeholder = '例：140';
+    el.autocomplete = 'off';
+    el.inputMode = 'numeric';
     el.style.cssText = 'width:80px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit';
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
-    el.addEventListener('input', updateMultiPreview);
+    // 単一サイズ欄（西濃運輸）と同じく数字だけにする。前は「abc」や全角もそのまま出品文に出た（改善案17番）
+    el.addEventListener('input', () => { el.value = toHalfNum(el.value).replace(/[^0-9]/g, ''); updateMultiPreview(); });
   }
   wrap.innerHTML = '';
   wrap.appendChild(el);
@@ -2167,12 +2212,20 @@ function updateShippingSummary() {
 }
 
 // 自由記入欄の文体をツール内の定型文言（〜しています。／〜があります。）に自動で揃える
+// 全角の数字・小数点・カンマを半角にする。
+// 全角で入れると、サイズ・寸法の欄では文字が消えて空になり、重量・直径では「不正です」になっていた（改善案12番）
+function toHalfNum(s) {
+  return String(s == null ? '' : s).replace(/[０-９．，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+}
+
 function normalizeFreeText(text) {
   if (!text) return text;
   const rules = [
     // 存在表現の言い換え（先に長い表現から処理）
-    [/見受けられます/g, 'あります'],
-    [/見られます/g, 'あります'],
+    // 「傷が見受けられます」→「傷があります」。ただし「〜と見受けられます」「〜ように見られます」は
+    // 「〜とあります」になって意味が通らないので、そのまま残す
+    [/(と|ように)?見受けられます/g, (m, keep) => keep ? m : 'あります'],
+    [/(と|ように)?見られます/g, (m, keep) => keep ? m : 'あります'],
     [/有ります/g, 'あります'],
     // 丁寧語（謙譲語）→常用のですます調
     [/がございます/g, 'があります'], // 存在表現の「ございます」（例：傷がございます）
@@ -2180,6 +2233,10 @@ function normalizeFreeText(text) {
     [/しております/g, 'しています'],
     [/なっております/g, 'なっています'],
     [/おります/g, 'います'], // 上記より広い「おります」を最後に処理（例：残っております→残っています）
+    // 自社記録メモの区切り文字（項目の区切り「|」、自由記入どうしの区切り「／」）を本文に残さない。
+    // 残すと③メモ貼付で「A|B端子」が「A」で切れたり、「A／B」が2行に割れたりする（改善案21番）
+    [/\|/g, '｜'],
+    [/／/g, '/'],
   ];
   let result = text;
   for (const [pattern, replacement] of rules) {
@@ -2342,6 +2399,13 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 }
 
 function generate() {
+  ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
+  });
+  lastGenWarnings = [];
+  const genWarnEl = document.getElementById('gen-warning');
+  if(genWarnEl) { genWarnEl.textContent = ''; genWarnEl.classList.add('hidden'); }
   updateShippingSummary();
   const rank = currentRank;
   const cat = currentCat;
@@ -2353,8 +2417,17 @@ function generate() {
   const appFrees = [...document.querySelectorAll('.app-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(Boolean);
   // 弦高（ギターカテゴリ・店舗設定で有効な場合のみ）：チェックが入っていて値がある場合、外装の自由記入として追加
   if(cat === 'guitar' && STORE.showStringHeightField && document.getElementById('string-height-chk').checked) {
-    const sh1 = document.getElementById('string-height-1-input').value.trim().replace(/[^0-9.]/g,'');
-    const shLow = document.getElementById('string-height-low-input').value.trim().replace(/[^0-9.]/g,'');
+    for (const [id, label] of [['string-height-1-input','弦高（1弦）'], ['string-height-low-input','弦高（最低音弦）']]) {
+      const el = document.getElementById(id);
+      const v = el.value.trim();
+      if(v && !/^\d+(\.\d+)?$/.test(v)) {
+        el.style.borderColor = '#c00'; el.style.background = '#fff0f0'; el.focus();
+        clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（小数は「.」：例 1.5）。`);
+        return;
+      }
+    }
+    const sh1 = document.getElementById('string-height-1-input').value.trim();
+    const shLow = document.getElementById('string-height-low-input').value.trim();
     const shParts = [];
     if(sh1) shParts.push(`1弦 12フレット 約${sh1}mm`);
     if(shLow) shParts.push(`最低音弦 12フレット 約${shLow}mm`);
@@ -2413,9 +2486,12 @@ function generate() {
   if((carrier === 'ゆうパック' || carrier === '佐川急便' || carrier === 'ヤマト運輸' || carrier === '西濃運輸') && !sizeVal && !(multiChkEarly && multiValEarly)) {
     document.getElementById('size-input').style.borderColor = '#c00';
     document.getElementById('size-input').style.background = '#fff0f0';
-    document.getElementById('size-input').placeholder = '※サイズを入力してください';
+    if(document.getElementById('size-input').tagName !== 'SELECT') document.getElementById('size-input').placeholder = '※サイズを入力してください';
     document.getElementById('size-input').focus();
-    clearOutputsWithError(`サイズが未入力のため生成できませんでした。${carrier}のサイズを入力してから、もう一度生成してください。`);
+    const sizeIsSelect = document.getElementById('size-input').tagName === 'SELECT';
+    clearOutputsWithError(sizeIsSelect
+      ? `サイズが選ばれていないため生成できませんでした。${carrier}のサイズを選んでから、もう一度生成してください。`
+      : `サイズが未入力のため生成できませんでした。${carrier}のサイズを入力してから、もう一度生成してください。`);
     return;
   }
   // サイズの範囲チェック（明らかな入力ミスの検出）。単一サイズ指定時のみ対象（複数個口は対象外）。
@@ -2434,7 +2510,7 @@ function generate() {
   const weightVal = document.getElementById('weight-input').value.trim();
   if(weightChk && weightVal) {
     const n = parseFloat(weightVal.replace(/[^0-9.\-]/g,''));
-    if(isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
+    if(/[,、]/.test(weightVal) || isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
       document.getElementById('weight-input').style.borderColor = '#c00';
       document.getElementById('weight-input').style.background = '#fff0f0';
       document.getElementById('weight-input').focus();
@@ -2443,10 +2519,45 @@ function generate() {
     }
   }
   const weightFmt = weightVal ? `約${weightVal.replace(/[^0-9.]/g,'')}kg` : '';
+  // 寸法と、JITBOX・直接引取のみの重量を確かめる（公開文に「W約?mm」「約kg」が出ないように）
+  {
+    const val = id => document.getElementById(id).value.trim();
+    const markBad = id => { const el = document.getElementById(id); el.style.borderColor = '#c00'; el.style.background = '#fff0f0'; el.focus(); };
+    const isPickup = carrier === 'JITBOX' || carrier === '直接引取のみ';
+    const isDouble = carrier === 'JITBOX' && document.getElementById('jitbox-double-chk').checked;
+    const dimSets = [];
+    if(!isPickup && document.getElementById('normal-dims-chk').checked) dimSets.push(['三辺サイズ', ['normal-dim-h','normal-dim-w','normal-dim-d']]);
+    if(isPickup) dimSets.push([isDouble ? 'JITBOX①の寸法' : '寸法', ['jitbox-h','jitbox-w','jitbox-d']]);
+    if(isDouble) dimSets.push(['JITBOX②の寸法', ['jitbox2-h','jitbox2-w','jitbox2-d']]);
+    const wtSets = [];
+    if(isPickup) wtSets.push([isDouble ? 'JITBOX①の重量' : '重量', 'jitbox-weight-chk', 'jitbox-weight-input']);
+    if(isDouble) wtSets.push(['JITBOX②の重量', 'jitbox2-weight-chk', 'jitbox2-weight-input']);
+    // 前回の赤枠を消してから確かめる
+    [...dimSets.flatMap(s => s[1]), ...wtSets.map(s => s[2])].forEach(id => { const el = document.getElementById(id); el.style.borderColor = ''; el.style.background = ''; });
+    for(const [label, ids] of dimSets) {
+      const filled = ids.filter(id => val(id));
+      if(filled.length && filled.length < 3) {
+        markBad(ids.find(id => !val(id)));
+        clearOutputsWithError(`${label}はH・W・Dの3つとも入力してください（一部だけだと「W約?mm」のように出品文に出てしまいます）。`);
+        return;
+      }
+    }
+    for(const [label, chkId, inputId] of wtSets) {
+      const v = val(inputId);
+      if(!document.getElementById(chkId).checked || !v) continue;
+      const n = parseFloat(v.replace(/[^0-9.\-]/g,''));
+      // JITBOX・直接引取のみは大型品（100kg超もあり得る）なので上限は見ず、数字になっているかだけを見る
+      if(/[,、]/.test(v) || isNaN(n) || n < WEIGHT_MIN) {
+        markBad(inputId);
+        clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（例：85）。`);
+        return;
+      }
+    }
+  }
   const multiChk = document.getElementById('multi-chk').checked;
   const multiVal = buildMultiSizeText();
   const accPhoto = document.getElementById('acc-photo').checked;
-  const accFree = document.getElementById('acc-free').value.trim();
+  const accFree = document.getElementById('acc-free').value.trim().replace(/\|/g, '｜');
 
   const isGJ = ['G','J'].includes(rank);
   const rankInfo = RANK_INFO[rank];
@@ -2483,9 +2594,15 @@ function generate() {
   const normalItems = allAppItems.filter(t => !isLocationItem(t) && !GROUP_B_ITEMS.includes(t) && !appFrees.includes(t) && t !== '__sep__');
   const noLocItems = locMap['__none__'] || [];
   const combinedNoLoc = [...noLocItems, ...normalItems];
-  if(combinedNoLoc.length > 0) {
-    appLines += `・★外装に${combinedNoLoc.join('、')}があります。<BR>\n`;
+  // 項目名に「〜に」を含む物（外装に汚れ・ガラス管に細かいキズ・スタイラスに欠損・弓に損傷）は、
+  // 「外装に」を付けると「外装に外装に汚れがあります。」になるため、1項目1行で「〜があります。」とする
+  const hasOwnPlace = t => t.includes('に');
+  const plainNoLoc = combinedNoLoc.filter(t => !hasOwnPlace(t));
+  const placedNoLoc = combinedNoLoc.filter(hasOwnPlace);
+  if(plainNoLoc.length > 0) {
+    appLines += `・★外装に${plainNoLoc.join('、')}があります。<BR>\n`;
   }
+  placedNoLoc.forEach(t => { appLines += `・★${t}があります。<BR>\n`; });
   // 場所指定コンディション：場所ごとに1行
   Object.entries(locMap).forEach(([key, items]) => {
     if(key === '__none__') return; // 場所未選択分は上でまとめ済み
@@ -2519,6 +2636,14 @@ function generate() {
   allOpItems.forEach(o => { opLines += `・★${o}<BR>\n`; });
   opFrees.forEach(o => { opLines += `・★${o}<BR>\n`; });
   if(noSoundLine) opLines += `・★${noSoundLine}<BR>\n`;
+  // 動作の項目が1つも無いと、◆動作◆が見出しだけになる（管楽器・ドラムなど基本項目の無いカテゴリ）。
+  // 出力は変えずに警告だけ出す（改善案16番）
+  {
+    const soundOk = opBase.some(o => o.startsWith('出音確認済'));
+    const soundNg = opBase.some(o => o === '出音しませんでした。' || o === '出音しません。') || (noSoundChk && !noSoundPart);
+    if(soundOk && soundNg) lastGenWarnings.push('「出音確認済」と、部位の無い「出音しませんでした」が両方付いています。どちらか一方にするか、出音しない部位を入れてください');
+  }
+  if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
   // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
   // ここでは足さない（重複表示を避けるため。B-4）
 
@@ -2622,6 +2747,10 @@ function generate() {
   // 付属品欄は固定文（掲載画像にあるものがすべて）を持つため、「写真のもので全て」の行はHTMLには出さない（メモ用のみ。B-7）
 
   yahooHTML = buildYahooHtml({ rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines });
+  if(lastGenWarnings.length && genWarnEl) {
+    genWarnEl.textContent = '⚠ ' + lastGenWarnings.join('／');
+    genWarnEl.classList.remove('hidden');
+  }
 
   // ★自社記録テキスト生成（新フォーマット：復元重視）
   const CAT_LABEL = {guitar:'ギター・ベース',audio:'オーディオ',speaker:'スピーカー',turntable:'ターンテーブル',wind:'管楽器',violin:'バイオリン',shamisen:'三線・三味線',cartridge:'カートリッジ',tube:'真空管',cymbal:'シンバル',other:'その他（ホビー・書籍・雑貨）',keyboard:'鍵盤楽器',drum:'ドラム',effector:'エフェクター',percussion:'その他打楽器',guitaramp:'ギターアンプ',camera:'カメラ'};
@@ -2709,6 +2838,9 @@ function clearOutputsWithError(msg) {
   lastGeneratedItem = null; // ここをクリアしないと、エラー時にリスト追加ボタンで古いスナップショットが混入してしまう
   document.getElementById('out-yahoo').textContent = `⚠ ${msg}`;
   document.getElementById('out-internal').textContent = `⚠ ${msg}`;
+  lastGenWarnings = [];
+  const genWarnEl = document.getElementById('gen-warning');
+  if(genWarnEl) { genWarnEl.textContent = ''; genWarnEl.classList.add('hidden'); }
 }
 
 function copyToClipboard(text, btnId) {
@@ -2720,15 +2852,22 @@ function copyToClipboard(text, btnId) {
   document.body.appendChild(ta);
   ta.focus();
   ta.select();
-  try {
-    document.execCommand('copy');
+  // execCommand は失敗しても例外を出さずに false を返すことがある。
+  // 前は戻り値を見ておらず、失敗しても「コピーしました！」と出ていた（改善案24番）
+  let ok = false;
+  try { ok = document.execCommand('copy') !== false; } catch(e) { ok = false; }
+  document.body.removeChild(ta);
+  if(ok) {
+    unsavedInput = false;
     btn.textContent = 'コピーしました！';
     btn.classList.add('btn-ok');
     setTimeout(()=>{btn.textContent=orig;btn.classList.remove('btn-ok');},2000);
-  } catch(e) {
-    alert('コピーに失敗しました。出力欄のテキストを手動でコピーしてください。');
+  } else {
+    btn.textContent = 'コピーできませんでした';
+    setTimeout(()=>{btn.textContent=orig;},3000);
+    alert('コピーに失敗しました。クリップボードは前のままです。出力欄のテキストを手動でコピーしてください。');
   }
-  document.body.removeChild(ta);
+  return ok;
 }
 
 function copyInternal() {
@@ -2856,6 +2995,7 @@ function addToConfirmedList() {
   } else {
     confirmedItems.push({...lastGeneratedItem});
   }
+  unsavedInput = false; // リストに入れた商品は「コピー済み」と同じ扱い（次の商品へで確認を出さない）
   saveConfirmedItemsToStorage();
   renderConfirmedList();
 }
@@ -2969,6 +3109,14 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape' && !document.getElementById('preview-modal').classList.contains('hidden')) closePreview();
 });
 
+// 「次の商品へ」「リセット」は触れただけで入力が全部消えるため、まだコピーしていない入力があるときだけ確認する
+// （2026-12-18 決定。コピー済みなら今までどおりすぐ消える＝1商品ごとのクリックは増えない）。
+// 入力欄・ボタンを触ると「未コピー」、コピーに成功すると「コピー済み」、リセットで「なし」に戻る
+let unsavedInput = false;
+function confirmReset() {
+  if(!unsavedInput) return true;
+  return confirm('まだコピーしていない入力があります。消して次の商品へ進みますか？');
+}
 function resetAll() {
   // カテゴリは保持（連続で同じカテゴリを扱うことが多いため）
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
@@ -3121,6 +3269,7 @@ function resetAll() {
   document.getElementById('paste-input').value = '';
   document.getElementById('parse-result').textContent = '';
   document.getElementById('shipping-summary').classList.add('hidden');
+  unsavedInput = false;
 }
 
 buildChks();
@@ -3135,6 +3284,17 @@ document.getElementById('weight-input').classList.add('hidden');
 // 例：JITBOXが復元されているのに通常サイズ欄が表示され、作業者がそこへ入力してしまい、
 //     生成するとJITBOXの内容が出力される、という事故につながる。
 // これを防ぐため、読込時に選択状態を正としてUIを明示的に同期させる。
+function watchUnsavedInput() {
+  ['main-input-area', 'paste-mode-area'].forEach(id => {
+    const area = document.getElementById(id);
+    if(!area) return;
+    const mark = () => { unsavedInput = true; };
+    area.addEventListener('input', mark, true);
+    area.addEventListener('change', mark, true);
+    area.addEventListener('click', e => { if(e.target.closest('button')) mark(); }, true);
+  });
+}
+
 function syncUIOnLoad() {
   onCarrierChange();
   updateCarrierColor();
@@ -3150,6 +3310,7 @@ function syncUIOnLoad() {
   toggleOpSection();
 }
 syncUIOnLoad();
+watchUnsavedInput();
 
 // CSV連携機能の一時停止中は、関連するUIカードを隠す。
 // (要素自体はDOMに残しているので、フラグをtrueに戻せばそのまま復活する)
@@ -3233,6 +3394,32 @@ if(STORE.defaultMode && STORE.defaultMode !== 'check') {
 }
 
 // ===== 自社記録メモの解析（貼付モード用） =====
+// メモの「、」区切りを項目に分ける。
+// 単純に「、」で割ると、場所を2つ以上選んだ項目（[天面、前面]擦りキズ）や、
+// 文の中に「、」がある選択肢（ペダルの動きが渋い、または…）が割れて復元できない。
+// そこで、画面にある選択肢の文言（known）を長い順に先に当て、当たらない所だけ「、」で割る。
+function splitMemoList(raw, known) {
+  const sorted = [...new Set(known)].filter(Boolean).sort((a, b) => b.length - a.length);
+  const out = [];
+  let i = 0;
+  while(i < raw.length) {
+    if(raw[i] === '、') { i++; continue; }
+    let prefix = '';
+    if(raw[i] === '[') {
+      const j = raw.indexOf(']', i);
+      if(j > i) { prefix = raw.slice(i, j + 1); i = j + 1; }
+    }
+    const rest = raw.slice(i);
+    const hit = sorted.find(k => rest.startsWith(k) && (rest.length === k.length || rest[k.length] === '、'));
+    if(hit) { out.push(prefix + hit); i += hit.length; continue; }
+    const j = raw.indexOf('、', i);
+    const end = j < 0 ? raw.length : j;
+    out.push(prefix + raw.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+let lastParseUnrestored = []; // 直前の貼付復元で復元できなかった項目（あればコピーしない）
 function parsePastedMemo() {
   const text = document.getElementById('paste-input').value;
   const resultEl = document.getElementById('parse-result');
@@ -3267,9 +3454,18 @@ function parsePastedMemo() {
 
   // 前回の解析・入力状態をクリアしてから復元（連続解析時の残留防止）
   resetAll();
+  // resetAllは貼付欄も空にするので、貼ったメモを戻す（直してもう一度押せるように）
+  document.getElementById('paste-input').value = text;
+  lastParseUnrestored = [];
 
   // カテゴリ復元
   const CAT_REVERSE = {'ギター・ベース':'guitar','ギター・ベース（エレキ）':'guitar','ギター・ベース（アコースティック）':'guitar','オーディオ':'audio','スピーカー':'speaker','ターンテーブル':'turntable','管楽器':'wind','バイオリン':'violin','バイオリン・ウクレレ':'violin','三線・三味線':'shamisen','三線・三味線（三味線）':'shamisen','三線・三味線（三線）':'shamisen','カートリッジ':'cartridge','真空管':'tube','シンバル':'cymbal','その他（ホビー・書籍・雑貨）':'other','鍵盤楽器':'keyboard','ドラム':'drum','エフェクター':'effector','その他打楽器':'percussion','ギターアンプ':'guitaramp','カメラ':'camera'};
+  // 知らないカテゴリ名を黙ってギターにしない（改善案10番）。カテゴリの行が無い古いメモは今までどおりギター＋警告
+  if(data['カテゴリ'] !== undefined && !CAT_REVERSE[data['カテゴリ']]) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ カテゴリ「${data['カテゴリ']}」が分からないため、解析できませんでした（コピーしていません）。メモのカテゴリ名を確かめるか、②で入力してください。`;
+    return false;
+  }
   const cat = CAT_REVERSE[data['カテゴリ']] || 'guitar';
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===cat));
   currentCat = cat;
@@ -3298,6 +3494,7 @@ function parsePastedMemo() {
       l.classList.toggle('selected', !!l.querySelector('input:checked'));
     });
   }
+  if(isShamisenCat) buildShamisenSpecs(); // スペック欄を種別に合わせる（外装の行からスペック文を戻すため）
   buildAccCatChks(); // カテゴリ別の付属品チェック欄の表示状態を同期
 
   // ランク復元（今のランク体系にない文字は既定ランクに戻して警告。体系をまたぐとA/B/Cの意味が変わるため）
@@ -3336,8 +3533,13 @@ function parsePastedMemo() {
   // 外装復元：[場所]種類 形式をパース
   const appRaw = (data['外装']||'').trim();
   let appMatched = 0, appTotal = 0;
+  const appUnmatched = []; // 復元できなかった外装の項目
   if(appRaw && appRaw !== 'なし') {
-    const parts = appRaw.split('、');
+    // 三線・三味線のスペック文（胴は綾杉彫りと思われます。など）も外装の行に入るので、復元の対象にする
+    const specSelects = (cat === 'shamisen') ? [...document.querySelectorAll('#shamisen-spec-selects select')] : [];
+    const knownApp = [...document.querySelectorAll('.ach, .grp-b')].map(c => c.value)
+      .concat(specSelects.flatMap(s => [...s.options].map(o => o.value)));
+    const parts = splitMemoList(appRaw, knownApp);
     appTotal = parts.length;
     parts.forEach(part => {
       const locMatch = part.match(/^\[([^\]]+)\](.+)$/);
@@ -3354,13 +3556,18 @@ function parsePastedMemo() {
             if(btn) btn.classList.add('active');
           });
           appMatched++;
-        }
+        } else appUnmatched.push(part);
       } else {
         // 通常項目 or グループB
         const normalChk = document.querySelector(`.ach[value="${escAttr(part)}"]`);
         const grpBChk = document.querySelector(`.grp-b[value="${escAttr(part)}"]`);
         if(normalChk) { normalChk.checked = true; appMatched++; }
         else if(grpBChk) { grpBChk.checked = true; appMatched++; }
+        else {
+          const specSel = specSelects.find(s => [...s.options].some(o => o.value && o.value === part));
+          if(specSel) { specSel.value = part; appMatched++; }
+          else appUnmatched.push(part);
+        }
       }
     });
   }
@@ -3380,11 +3587,19 @@ function parsePastedMemo() {
     });
   }
 
+  // 動確不要品は、メモの「（動確不要品）」の有無だけで決める。
+  // resetAllは直前のカテゴリで既定（その他・その他打楽器ならON）を入れるため、ここで上書きする。
+  // 動作の行が無いメモだけは、復元したカテゴリの既定に従う。
+  document.getElementById('op-toggle').checked = (data['動作'] === undefined) ? (cat === 'other' || cat === 'percussion') : false;
+  toggleOpSection();
+
   // 動作復元：文言そのまま比較
   const opRaw = (data['動作']||'').trim();
   let opMatched = 0, opTotal = 0;
+  const opUnmatched = []; // 復元できなかった動作の項目
   if(opRaw && opRaw !== 'なし') {
-    const parts = opRaw.split('、');
+    const knownOp = [...document.querySelectorAll('.op-base-chk, .och')].map(c => c.value).concat(['固着はありません。', '（動確不要品）']);
+    const parts = splitMemoList(opRaw, knownOp);
     opTotal = parts.length;
     parts.forEach(part => {
       if(part === '（動確不要品）') {
@@ -3444,6 +3659,7 @@ function parsePastedMemo() {
           document.getElementById('no-sound-part').value = noSoundM[1];
           opMatched++;
         }
+        else opUnmatched.push(part);
       }
     });
   }
@@ -3486,8 +3702,8 @@ function parsePastedMemo() {
   }
   // バイオリン系：楽器種別＋サイズ＋弓サイズの復元
   document.getElementById('violin-type-area').classList.toggle('hidden', cat !== 'violin');
-  // 三線・三味線：スペック欄の表示状態のみ同期する（個々のスペック値は自社記録メモに
-  // 含めていないため復元対象外。必要になった時点でメモ側の項目追加とセットで対応する）
+  // 三線・三味線：スペック欄の表示状態を同期する。スペックの値は外装の行から復元済み
+  // （buildShamisenSpecs は選択中の値を引き継ぐ）
   const shamisenAreaRestore = document.getElementById('shamisen-spec-area');
   if(shamisenAreaRestore){
     shamisenAreaRestore.classList.toggle('hidden', cat !== 'shamisen');
@@ -3623,8 +3839,21 @@ function parsePastedMemo() {
             row.querySelector('.multi-size-input').value = m[1];
             row.querySelector('.multi-count-val').textContent = m[2];
             updateGroupCountButtons(row);
+            // プルダウンに無い個口サイズは空欄になるので、単一サイズと同じく警告する（改善案19番）
+            if(m[1] && row.querySelector('.multi-size-input').value !== m[1]) {
+              sizeParseWarnings.push(`個口のサイズ「${m[1]}サイズ」は現在の配送方法の選択肢にないため空欄にしました。サイズを選び直してください。`);
+            }
           });
           updateMultiPreview();
+          // 複数個口でも三辺サイズはメモの末尾に付く。前は戻していなかった（改善案19番）
+          const multiDimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
+          if(multiDimsM) {
+            document.getElementById('normal-dims-chk').checked = true;
+            toggleNormalDims();
+            if(multiDimsM[1] !== '?') document.getElementById('normal-dim-h').value = multiDimsM[1];
+            if(multiDimsM[2] !== '?') document.getElementById('normal-dim-w').value = multiDimsM[2];
+            if(multiDimsM[3] !== '?') document.getElementById('normal-dim-d').value = multiDimsM[3];
+          }
         } else {
           const dimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
           let sizePart = sizeRest;
@@ -3651,7 +3880,21 @@ function parsePastedMemo() {
   const accRaw = (data['付属']||'').trim();
   document.getElementById('acc-photo').checked = accRaw.includes('写真の通り');
   const accExtra = accRaw.replace('写真の通り','').replace(/^、|、$/g,'').trim();
-  if(accExtra && accExtra !== 'なし') document.getElementById('acc-free').value = accExtra;
+  if(accExtra && accExtra !== 'なし') {
+    // メモは「チェックした付属品（選択肢の順）、自由記入、写真の通り」の順。
+    // 先頭から選択肢と一致する物だけをチェックに戻し、残りは自由記入に戻す（改善案18番。前は全部自由記入に入り、
+    // 出品文が「撥（バチ）、駒が付属します。」から「撥（バチ）、駒」の1行に変わっていた）
+    const accOpts = [...document.querySelectorAll('.acc-cat-chk')];
+    const accParts = accOpts.length ? splitMemoList(accExtra, accOpts.map(c => c.value)) : [accExtra];
+    let k = 0, lastIdx = -1;
+    while(k < accParts.length) {
+      const idx = accOpts.findIndex(c => c.value === accParts[k]);
+      if(idx <= lastIdx) break; // 選択肢の順に並んでいる間だけチェックとみなす
+      accOpts[idx].checked = true; lastIdx = idx; k++;
+    }
+    const accRest = accParts.slice(k).join('、');
+    if(accRest) document.getElementById('acc-free').value = accRest;
+  }
 
   // 結果表示
   const warnings = [...sizeParseWarnings];
@@ -3662,15 +3905,39 @@ function parsePastedMemo() {
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
   resultEl.textContent = `解析完了：外装 ${appMatched}/${appTotal}項目・動作 ${opMatched}/${opTotal}項目を復元しました。`
     + (warnings.length ? ` ※${warnings.join('／')}。生成内容を必ず確認してください。` : '');
+  // 復元できなかった項目があるときは、欠けた出品文をコピーしないよう止める（parseAndCopy が見る）
+  lastParseUnrestored = [...appUnmatched.map(t => `外装「${t}」`), ...opUnmatched.map(t => `動作「${t}」`)];
+  if(lastParseUnrestored.length) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ 復元できなかった項目があるため、コピーしていません（クリップボードは前のままです）：${lastParseUnrestored.join('、')}。`
+      + `②ヤフオク下書き（入力から）に切り替えると、復元できた分は入力済みです。足りない項目を入れてから②で生成してください。`
+      + (warnings.length ? ` ※${warnings.join('／')}。` : '');
+  }
   return true;
 }
 
 function parseAndCopy() {
   const ok = parsePastedMemo();
   if(!ok) return;
+  if(lastParseUnrestored.length) return; // 欠けた出品文はコピーしない（理由は parsePastedMemo が表示済み）
   generate();
-  if(!yahooHTML) return;
-  copyToClipboard(yahooHTML, 'btn-parse-copy');
+  if(!yahooHTML) {
+    // ③では出力欄が見えないので、生成が止まった理由を貼付欄の下に出す
+    const resultEl = document.getElementById('parse-result');
+    const reason = document.getElementById('out-yahoo').textContent.replace(/^⚠\s*/, '');
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ 生成できなかったため、コピーしていません（クリップボードは前のままです）：${reason || '入力内容を確認してください。'}`;
+    return;
+  }
+  const resultEl = document.getElementById('parse-result');
+  if(lastGenWarnings.length) {
+    resultEl.style.color = '#c60';
+    resultEl.textContent += ` ※${lastGenWarnings.join('／')}。`;
+  }
+  if(!copyToClipboard(yahooHTML, 'btn-parse-copy')) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = '⚠ コピーできませんでした（クリップボードは前のままです）。②に切り替えて、出力欄から手動でコピーしてください。' + resultEl.textContent;
+  }
 }
 </script>
 </body>
