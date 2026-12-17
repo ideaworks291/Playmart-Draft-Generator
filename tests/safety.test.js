@@ -9,6 +9,8 @@
 //   5. resetAll：何を入れた後でも、リセット後の生成結果が「開いた直後」と1文字も違わない
 //   6. ③メモ貼付と公開文の事故防止（2026-12-17 追加）：取りこぼしたらコピーしない・止まった理由を出す・
 //      読点入りの項目や場所2つの外装が往復で崩れない・二重文や「?mm」「約kg」を公開文に出さない
+//   7. 入力の取りこぼし（2026-12-18 追加）：知らないカテゴリ・自由記入の「|」「／」・全角数字とカンマ・
+//      動作が空の警告・コピーの失敗
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -246,7 +248,7 @@ function generateValid(p, store) {
   for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
     const p = await load(`?store=${store}${ranks}`);
     const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
-    let copies = 0; p.w.copyToClipboard = () => { copies++; };
+    let copies = 0; p.w.copyToClipboard = () => { copies++; return true; };
     const res = () => p.$('#parse-result');
     const red = () => ['rgb(204, 0, 0)', '#c00'].includes(res().style.color);
     const A = t => { const c = p.$$('.ach, .grp-b').find(c => c.value === t); c.checked = true; return c; };
@@ -280,12 +282,74 @@ function generateValid(p, store) {
     if (p.g('STORE').carriers.includes('JITBOX')) {
       p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, 'JITBOX');
       ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
-      p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = '８５'; p.w.generate();
+      p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = 'abc'; p.w.generate();
       check(`${tag} 公開文：JITBOXの重量が数字でなければ止める（「約kg」を出さない）`, p.g('yahooHTML') === '');
+      p.$('#jitbox-weight-input').value = '8,5'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量のカンマは止める（「85」にしない）`, p.g('yahooHTML') === '');
+      p.$('#jitbox-weight-input').value = '８５'; p.w.generate();
+      check(`${tag} 入力：JITBOXの重量の全角数字は半角にして通す`, p.g('yahooHTML').includes('約85kg') && p.$('#jitbox-weight-input').value === '85');
       p.$('#jitbox-weight-input').value = '120'; p.w.generate();
       check(`${tag} 公開文：JITBOXの重量は100kg超でも通す`, p.g('yahooHTML').includes('約120kg'));
     }
     check(`${tag} 6. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 7. 入力の取りこぼし（2026-12-18 追加：改善案 10・12・16・21・24番） =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copyOk = true, copies = 0;
+    p.w.copyToClipboard = () => { copies++; return copyOk; };
+    const res = () => p.$('#parse-result');
+    const red = () => ['rgb(204, 0, 0)', '#c00'].includes(res().style.color);
+    const orange = () => ['rgb(204, 102, 0)', '#c60'].includes(res().style.color);
+    const mk = (cat, f) => { p.w.resetAll(); selCat(p, cat); setSize(p); f && f(); p.w.generate(); return { memo: p.g('internalTextCompact'), html: p.g('yahooHTML') }; };
+    const paste = memo => { p.$('#paste-input').value = memo; const c0 = copies; p.w.parseAndCopy(); return copies > c0; };
+
+    // 10：知らないカテゴリ名
+    let g = mk('audio');
+    let copied = paste(g.memo.replace('カテゴリ：オーディオ', 'カテゴリ：ハープ'));
+    check(`${tag} ③ 知らないカテゴリ名はギターにせず、赤で止める`, !copied && red() && res().textContent.includes('ハープ'), res().textContent);
+
+    // 21：自由記入の「|」「／」
+    g = mk('audio', () => {
+      const inp = p.$('.app-free-input'); inp.value = 'RCA|XLR端子に汚れ／ツマミにキズがあります。';
+    });
+    check(`${tag} 自由記入の「|」「／」はメモの区切りと別の字になる`, g.html.includes('RCA｜XLR端子に汚れ/ツマミにキズがあります。') && !/外装自由記入：[^\n]*\|/.test(g.memo));
+    copied = paste(g.memo);
+    check(`${tag} ③ 「|」「／」入りの自由記入が往復で崩れない`, copied && p.g('yahooHTML') === g.html, res().textContent);
+
+    // 12：全角数字・カンマ
+    p.w.resetAll(); selCat(p, 'audio'); setSize(p);
+    p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '２．４'; p.w.generate();
+    check(`${tag} 入力：重量の全角「２．４」は半角にして通す`, p.g('yahooHTML').includes('約2.4kg') && p.$('#weight-input').value === '2.4');
+    p.$('#weight-input').value = '2,4'; p.w.generate();
+    check(`${tag} 入力：重量の「2,4」は「24」にせず止める`, p.g('yahooHTML') === '');
+    if (p.g('STORE').showStringHeightField) {
+      p.w.resetAll(); selCat(p, 'guitar'); setSize(p);
+      p.$('#string-height-chk').checked = true; p.w.toggleStringHeight();
+      p.$('#string-height-1-input').value = '１．５'; p.w.generate();
+      check(`${tag} 入力：弦高の全角「１．５」は半角にして出す`, p.g('yahooHTML').includes('1弦 12フレット 約1.5mm'));
+      p.$('#string-height-1-input').value = '1,5'; p.w.generate();
+      check(`${tag} 入力：弦高の「1,5」は止める`, p.g('yahooHTML') === '');
+    }
+
+    // 16：動作が空
+    g = mk('wind');
+    check(`${tag} 動作の項目が無いと警告を出す（出力は変えない）`, !!g.html && !p.hidden('gen-warning') && p.$('#gen-warning').textContent.includes('動作'));
+    copied = paste(g.memo);
+    check(`${tag} ③ 動作が空のメモはコピーしつつ橙で知らせる`, copied && orange() && res().textContent.includes('◆動作◆'), res().textContent);
+    mk('audio');
+    check(`${tag} 動作の項目があれば警告は出ない`, p.hidden('gen-warning'));
+
+    // 24：コピーの失敗
+    g = mk('audio'); copyOk = false;
+    copied = paste(g.memo);
+    check(`${tag} ③ コピーに失敗したら赤で知らせる`, copied && red() && res().textContent.includes('コピーできませんでした'), res().textContent);
+    copyOk = true;
+
+    check(`${tag} 7. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
     p.w.close();
   }
 

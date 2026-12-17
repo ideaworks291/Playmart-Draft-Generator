@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.17-memofix</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix2</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -397,7 +397,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   <div id="size-normal-area" class="sub-section">
     <div>
       <span class="lbl">サイズ</span>
-      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
+      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
     </div>
     <div style="margin-top:10px">
       <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px">
@@ -407,15 +407,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">H</span>
-            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">W</span>
-            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">D</span>
-            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
         </div>
       </div>
@@ -446,15 +446,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">H</span>
-        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">W</span>
-        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">D</span>
-        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
     </div>
     <div style="margin-top:10px">
@@ -466,15 +466,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">H</span>
-          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">W</span>
-          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">D</span>
-          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
       </div>
       <div style="margin-top:10px">
@@ -503,6 +503,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 <div class="container" id="output-area-container">
 <div class="card" id="output-card" style="display:flex;flex-direction:column">
   <div class="card-title">出力</div>
+  <div id="gen-warning" class="hidden" style="order:1;margin-bottom:10px;padding:8px 10px;background:#FFF4E5;border-left:4px solid #c60;color:#8a4500;font-size:12px"></div>
 
   <div id="output-yahoo-block" class="hidden" style="margin-bottom:10px;order:2">
     <div class="sub-title" style="margin-bottom:6px">① ヤフオク用HTML</div>
@@ -1442,6 +1443,7 @@ function onViolinTypeChange() {
 }
 let yahooHTML = '', internalText = '';
 let internalTextCompact = '', internalTextLegacy = '';
+let lastGenWarnings = []; // 生成はできたが確かめてほしいこと（出力欄の上と③の結果に出す）
 let internalFormat = 'compact';
 
 function setInternalFormat(fmt) {
@@ -2175,6 +2177,12 @@ function updateShippingSummary() {
 }
 
 // 自由記入欄の文体をツール内の定型文言（〜しています。／〜があります。）に自動で揃える
+// 全角の数字・小数点・カンマを半角にする。
+// 全角で入れると、サイズ・寸法の欄では文字が消えて空になり、重量・直径では「不正です」になっていた（改善案12番）
+function toHalfNum(s) {
+  return String(s == null ? '' : s).replace(/[０-９．，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+}
+
 function normalizeFreeText(text) {
   if (!text) return text;
   const rules = [
@@ -2188,6 +2196,10 @@ function normalizeFreeText(text) {
     [/しております/g, 'しています'],
     [/なっております/g, 'なっています'],
     [/おります/g, 'います'], // 上記より広い「おります」を最後に処理（例：残っております→残っています）
+    // 自社記録メモの区切り文字（項目の区切り「|」、自由記入どうしの区切り「／」）を本文に残さない。
+    // 残すと③メモ貼付で「A|B端子」が「A」で切れたり、「A／B」が2行に割れたりする（改善案21番）
+    [/\|/g, '｜'],
+    [/／/g, '/'],
   ];
   let result = text;
   for (const [pattern, replacement] of rules) {
@@ -2350,6 +2362,13 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 }
 
 function generate() {
+  ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
+  });
+  lastGenWarnings = [];
+  const genWarnEl = document.getElementById('gen-warning');
+  if(genWarnEl) { genWarnEl.textContent = ''; genWarnEl.classList.add('hidden'); }
   updateShippingSummary();
   const rank = currentRank;
   const cat = currentCat;
@@ -2361,8 +2380,17 @@ function generate() {
   const appFrees = [...document.querySelectorAll('.app-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(Boolean);
   // 弦高（ギターカテゴリ・店舗設定で有効な場合のみ）：チェックが入っていて値がある場合、外装の自由記入として追加
   if(cat === 'guitar' && STORE.showStringHeightField && document.getElementById('string-height-chk').checked) {
-    const sh1 = document.getElementById('string-height-1-input').value.trim().replace(/[^0-9.]/g,'');
-    const shLow = document.getElementById('string-height-low-input').value.trim().replace(/[^0-9.]/g,'');
+    for (const [id, label] of [['string-height-1-input','弦高（1弦）'], ['string-height-low-input','弦高（最低音弦）']]) {
+      const el = document.getElementById(id);
+      const v = el.value.trim();
+      if(v && !/^\d+(\.\d+)?$/.test(v)) {
+        el.style.borderColor = '#c00'; el.style.background = '#fff0f0'; el.focus();
+        clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（小数は「.」：例 1.5）。`);
+        return;
+      }
+    }
+    const sh1 = document.getElementById('string-height-1-input').value.trim();
+    const shLow = document.getElementById('string-height-low-input').value.trim();
     const shParts = [];
     if(sh1) shParts.push(`1弦 12フレット 約${sh1}mm`);
     if(shLow) shParts.push(`最低音弦 12フレット 約${shLow}mm`);
@@ -2442,7 +2470,7 @@ function generate() {
   const weightVal = document.getElementById('weight-input').value.trim();
   if(weightChk && weightVal) {
     const n = parseFloat(weightVal.replace(/[^0-9.\-]/g,''));
-    if(isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
+    if(/[,、]/.test(weightVal) || isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
       document.getElementById('weight-input').style.borderColor = '#c00';
       document.getElementById('weight-input').style.background = '#fff0f0';
       document.getElementById('weight-input').focus();
@@ -2479,7 +2507,7 @@ function generate() {
       if(!document.getElementById(chkId).checked || !v) continue;
       const n = parseFloat(v.replace(/[^0-9.\-]/g,''));
       // JITBOX・直接引取のみは大型品（100kg超もあり得る）なので上限は見ず、数字になっているかだけを見る
-      if(isNaN(n) || n < WEIGHT_MIN) {
+      if(/[,、]/.test(v) || isNaN(n) || n < WEIGHT_MIN) {
         markBad(inputId);
         clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（例：85）。`);
         return;
@@ -2489,7 +2517,7 @@ function generate() {
   const multiChk = document.getElementById('multi-chk').checked;
   const multiVal = buildMultiSizeText();
   const accPhoto = document.getElementById('acc-photo').checked;
-  const accFree = document.getElementById('acc-free').value.trim();
+  const accFree = document.getElementById('acc-free').value.trim().replace(/\|/g, '｜');
 
   const isGJ = ['G','J'].includes(rank);
   const rankInfo = RANK_INFO[rank];
@@ -2568,6 +2596,9 @@ function generate() {
   allOpItems.forEach(o => { opLines += `・★${o}<BR>\n`; });
   opFrees.forEach(o => { opLines += `・★${o}<BR>\n`; });
   if(noSoundLine) opLines += `・★${noSoundLine}<BR>\n`;
+  // 動作の項目が1つも無いと、◆動作◆が見出しだけになる（管楽器・ドラムなど基本項目の無いカテゴリ）。
+  // 出力は変えずに警告だけ出す（改善案16番）
+  if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
   // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
   // ここでは足さない（重複表示を避けるため。B-4）
 
@@ -2671,6 +2702,10 @@ function generate() {
   // 付属品欄は固定文（掲載画像にあるものがすべて）を持つため、「写真のもので全て」の行はHTMLには出さない（メモ用のみ。B-7）
 
   yahooHTML = buildYahooHtml({ rank, rankInfo, cat, carrier, multiChk, multiVal, opToggle, opLines, appLines, sizeLines, weightHeadingLine, accLines });
+  if(lastGenWarnings.length && genWarnEl) {
+    genWarnEl.textContent = '⚠ ' + lastGenWarnings.join('／');
+    genWarnEl.classList.remove('hidden');
+  }
 
   // ★自社記録テキスト生成（新フォーマット：復元重視）
   const CAT_LABEL = {guitar:'ギター・ベース',audio:'オーディオ',speaker:'スピーカー',turntable:'ターンテーブル',wind:'管楽器',violin:'バイオリン',shamisen:'三線・三味線',cartridge:'カートリッジ',tube:'真空管',cymbal:'シンバル',other:'その他（ホビー・書籍・雑貨）',keyboard:'鍵盤楽器',drum:'ドラム',effector:'エフェクター',percussion:'その他打楽器',guitaramp:'ギターアンプ',camera:'カメラ'};
@@ -2758,6 +2793,9 @@ function clearOutputsWithError(msg) {
   lastGeneratedItem = null; // ここをクリアしないと、エラー時にリスト追加ボタンで古いスナップショットが混入してしまう
   document.getElementById('out-yahoo').textContent = `⚠ ${msg}`;
   document.getElementById('out-internal').textContent = `⚠ ${msg}`;
+  lastGenWarnings = [];
+  const genWarnEl = document.getElementById('gen-warning');
+  if(genWarnEl) { genWarnEl.textContent = ''; genWarnEl.classList.add('hidden'); }
 }
 
 function copyToClipboard(text, btnId) {
@@ -2769,15 +2807,21 @@ function copyToClipboard(text, btnId) {
   document.body.appendChild(ta);
   ta.focus();
   ta.select();
-  try {
-    document.execCommand('copy');
+  // execCommand は失敗しても例外を出さずに false を返すことがある。
+  // 前は戻り値を見ておらず、失敗しても「コピーしました！」と出ていた（改善案24番）
+  let ok = false;
+  try { ok = document.execCommand('copy') !== false; } catch(e) { ok = false; }
+  document.body.removeChild(ta);
+  if(ok) {
     btn.textContent = 'コピーしました！';
     btn.classList.add('btn-ok');
     setTimeout(()=>{btn.textContent=orig;btn.classList.remove('btn-ok');},2000);
-  } catch(e) {
-    alert('コピーに失敗しました。出力欄のテキストを手動でコピーしてください。');
+  } else {
+    btn.textContent = 'コピーできませんでした';
+    setTimeout(()=>{btn.textContent=orig;},3000);
+    alert('コピーに失敗しました。クリップボードは前のままです。出力欄のテキストを手動でコピーしてください。');
   }
-  document.body.removeChild(ta);
+  return ok;
 }
 
 function copyInternal() {
@@ -3348,6 +3392,12 @@ function parsePastedMemo() {
 
   // カテゴリ復元
   const CAT_REVERSE = {'ギター・ベース':'guitar','ギター・ベース（エレキ）':'guitar','ギター・ベース（アコースティック）':'guitar','オーディオ':'audio','スピーカー':'speaker','ターンテーブル':'turntable','管楽器':'wind','バイオリン':'violin','バイオリン・ウクレレ':'violin','三線・三味線':'shamisen','三線・三味線（三味線）':'shamisen','三線・三味線（三線）':'shamisen','カートリッジ':'cartridge','真空管':'tube','シンバル':'cymbal','その他（ホビー・書籍・雑貨）':'other','鍵盤楽器':'keyboard','ドラム':'drum','エフェクター':'effector','その他打楽器':'percussion','ギターアンプ':'guitaramp','カメラ':'camera'};
+  // 知らないカテゴリ名を黙ってギターにしない（改善案10番）。カテゴリの行が無い古いメモは今までどおりギター＋警告
+  if(data['カテゴリ'] !== undefined && !CAT_REVERSE[data['カテゴリ']]) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ カテゴリ「${data['カテゴリ']}」が分からないため、解析できませんでした（コピーしていません）。メモのカテゴリ名を確かめるか、②で入力してください。`;
+    return false;
+  }
   const cat = CAT_REVERSE[data['カテゴリ']] || 'guitar';
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===cat));
   currentCat = cat;
@@ -3784,7 +3834,15 @@ function parseAndCopy() {
     resultEl.textContent = `⚠ 生成できなかったため、コピーしていません（クリップボードは前のままです）：${reason || '入力内容を確認してください。'}`;
     return;
   }
-  copyToClipboard(yahooHTML, 'btn-parse-copy');
+  const resultEl = document.getElementById('parse-result');
+  if(lastGenWarnings.length) {
+    resultEl.style.color = '#c60';
+    resultEl.textContent += ` ※${lastGenWarnings.join('／')}。`;
+  }
+  if(!copyToClipboard(yahooHTML, 'btn-parse-copy')) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = '⚠ コピーできませんでした（クリップボードは前のままです）。②に切り替えて、出力欄から手動でコピーしてください。' + resultEl.textContent;
+  }
 }
 </script>
 </body>
