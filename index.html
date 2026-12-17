@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix2</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix3</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -3771,8 +3771,21 @@ function parsePastedMemo() {
             row.querySelector('.multi-size-input').value = m[1];
             row.querySelector('.multi-count-val').textContent = m[2];
             updateGroupCountButtons(row);
+            // プルダウンに無い個口サイズは空欄になるので、単一サイズと同じく警告する（改善案19番）
+            if(m[1] && row.querySelector('.multi-size-input').value !== m[1]) {
+              sizeParseWarnings.push(`個口のサイズ「${m[1]}サイズ」は現在の配送方法の選択肢にないため空欄にしました。サイズを選び直してください。`);
+            }
           });
           updateMultiPreview();
+          // 複数個口でも三辺サイズはメモの末尾に付く。前は戻していなかった（改善案19番）
+          const multiDimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
+          if(multiDimsM) {
+            document.getElementById('normal-dims-chk').checked = true;
+            toggleNormalDims();
+            if(multiDimsM[1] !== '?') document.getElementById('normal-dim-h').value = multiDimsM[1];
+            if(multiDimsM[2] !== '?') document.getElementById('normal-dim-w').value = multiDimsM[2];
+            if(multiDimsM[3] !== '?') document.getElementById('normal-dim-d').value = multiDimsM[3];
+          }
         } else {
           const dimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
           let sizePart = sizeRest;
@@ -3799,7 +3812,21 @@ function parsePastedMemo() {
   const accRaw = (data['付属']||'').trim();
   document.getElementById('acc-photo').checked = accRaw.includes('写真の通り');
   const accExtra = accRaw.replace('写真の通り','').replace(/^、|、$/g,'').trim();
-  if(accExtra && accExtra !== 'なし') document.getElementById('acc-free').value = accExtra;
+  if(accExtra && accExtra !== 'なし') {
+    // メモは「チェックした付属品（選択肢の順）、自由記入、写真の通り」の順。
+    // 先頭から選択肢と一致する物だけをチェックに戻し、残りは自由記入に戻す（改善案18番。前は全部自由記入に入り、
+    // 出品文が「撥（バチ）、駒が付属します。」から「撥（バチ）、駒」の1行に変わっていた）
+    const accOpts = [...document.querySelectorAll('.acc-cat-chk')];
+    const accParts = accOpts.length ? splitMemoList(accExtra, accOpts.map(c => c.value)) : [accExtra];
+    let k = 0, lastIdx = -1;
+    while(k < accParts.length) {
+      const idx = accOpts.findIndex(c => c.value === accParts[k]);
+      if(idx <= lastIdx) break; // 選択肢の順に並んでいる間だけチェックとみなす
+      accOpts[idx].checked = true; lastIdx = idx; k++;
+    }
+    const accRest = accParts.slice(k).join('、');
+    if(accRest) document.getElementById('acc-free').value = accRest;
+  }
 
   // 結果表示
   const warnings = [...sizeParseWarnings];

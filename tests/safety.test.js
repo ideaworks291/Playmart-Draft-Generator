@@ -11,6 +11,7 @@
 //      読点入りの項目や場所2つの外装が往復で崩れない・二重文や「?mm」「約kg」を公開文に出さない
 //   7. 入力の取りこぼし（2026-12-18 追加）：知らないカテゴリ・自由記入の「|」「／」・全角数字とカンマ・
 //      動作が空の警告・コピーの失敗
+//   8. 付属品チェック（三線・三味線）と複数個口の三辺が③で戻る（2026-12-18 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -350,6 +351,51 @@ function generateValid(p, store) {
     copyOk = true;
 
     check(`${tag} 7. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 8. 付属品チェックと複数個口の三辺の復元（2026-12-18 追加：改善案 18・19番） =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copies = 0; p.w.copyToClipboard = () => { copies++; return true; };
+    const res = () => p.$('#parse-result');
+    const roundTrip = () => {
+      p.w.generate();
+      const want = { html: p.g('yahooHTML'), memo: p.g('internalTextCompact') };
+      p.$('#paste-input').value = want.memo; const c0 = copies; p.w.parseAndCopy();
+      return { want, copied: copies > c0, same: p.g('yahooHTML') === want.html && p.g('internalTextCompact') === want.memo };
+    };
+
+    // 18：三線・三味線の付属品チェック＋自由記入
+    for (const type of ['shamisen', 'sanshin']) {
+      p.w.resetAll(); selCat(p, 'shamisen');
+      p.$(`input[name="shamisen-type"][value="${type}"]`).checked = true; p.w.onShamisenTypeChange();
+      setCarrier(p, p.g('STORE').defaultCarrier); setSize(p);
+      const opts = p.$$('.acc-cat-chk');
+      [0, 1, 4].forEach(i => { opts[i].checked = true; });
+      p.$('#acc-free').value = '譜面台、教本';
+      const r = roundTrip();
+      check(`${tag} ③ 付属品チェック（${type}）が往復で戻る`, r.copied && r.same && p.$$('.acc-cat-chk:checked').length === 3 && p.$('#acc-free').value === '譜面台、教本',
+        `${res().textContent}\n      元：${r.want.memo.split('\n').pop()}`);
+    }
+
+    // 19：複数個口＋三辺
+    p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, p.g('STORE').defaultCarrier);
+    p.$('#multi-chk').checked = true; p.w.toggleMulti();
+    const pick = (row, i) => { const el = row.querySelector('.multi-size-input'); const vals = el.tagName === 'SELECT' ? [...el.options].map(o => o.value).filter(Boolean) : ['140', '160']; el.value = vals[i]; return vals[i]; };
+    pick(p.$$('.multi-size-row')[0], 0);
+    p.w.addMultiGroupRow(); pick(p.$$('.multi-size-row')[1], 1);
+    p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims();
+    p.$('#normal-dim-h').value = '300'; p.$('#normal-dim-w').value = '200'; p.$('#normal-dim-d').value = '100';
+    let r = roundTrip();
+    check(`${tag} ③ 複数個口の三辺が往復で戻る`, r.copied && r.same && p.$('#normal-dim-h').value === '300', `${res().textContent}\n      元：${r.want.memo.split('\n').pop()}`);
+    if (p.$('.multi-size-input').tagName === 'SELECT') {
+      p.$('#paste-input').value = r.want.memo.replace(/サイズ：.*?\d+サイズ×/, m => m.replace(/\d+サイズ×$/, '999サイズ×'));
+      p.w.parsePastedMemo();
+      check(`${tag} ③ 選択肢に無い個口サイズは警告する`, res().textContent.includes('個口のサイズ「999サイズ」'), res().textContent);
+    }
+    check(`${tag} 8. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
     p.w.close();
   }
 
