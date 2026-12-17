@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.16-unify-ad</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.17-memofix</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -1467,6 +1467,9 @@ function selCat(btn) {
   // 別カテゴリ向けに書いた自由記入（例：ギターの「ネックに反りあり」）が
   // 次のカテゴリの商品にそのまま残ってしまう事故を防ぐため。
   if(prevCat !== currentCat) {
+    // 動作の専用欄（管楽器の固着・戻り、出音しない部位）も消す。隠れたまま残ると、別カテゴリの出品文に出てしまう
+    ['no-kotchaku-chk','modori-chk','kotchaku-chk','no-sound-chk'].forEach(id => { const el = document.getElementById(id); if(el) el.checked = false; });
+    ['modori-part','kotchaku-part','no-sound-part'].forEach(id => { const el = document.getElementById(id); if(el) { el.value = ''; el.disabled = true; } });
     ['app-free-list','op-free-list'].forEach(id => {
       const list = document.getElementById(id);
       if(!list) return;
@@ -1680,6 +1683,11 @@ const GROUP_B_ITEMS = [
   'スプリングカバーが欠品しています。',
   'トラスロッドカバーが欠品しています。',
   '弦が欠品しています。',
+  // アコースティック専用（2026-12-17 登録漏れを修正）
+  'サウンドホール周辺に割れがあります。',
+  'ブリッジに浮きまたは剥がれがあります。',
+  'サドルに摩耗があります。',
+  'トップ板（表板）に割れがあります。',
   'タンポの劣化またはべたつきがあります。',
   'タンポに破れがあります。',
   'ジョイント部のコルクが劣化しています。',
@@ -2443,6 +2451,41 @@ function generate() {
     }
   }
   const weightFmt = weightVal ? `約${weightVal.replace(/[^0-9.]/g,'')}kg` : '';
+  // 寸法と、JITBOX・直接引取のみの重量を確かめる（公開文に「W約?mm」「約kg」が出ないように）
+  {
+    const val = id => document.getElementById(id).value.trim();
+    const markBad = id => { const el = document.getElementById(id); el.style.borderColor = '#c00'; el.style.background = '#fff0f0'; el.focus(); };
+    const isPickup = carrier === 'JITBOX' || carrier === '直接引取のみ';
+    const isDouble = carrier === 'JITBOX' && document.getElementById('jitbox-double-chk').checked;
+    const dimSets = [];
+    if(!isPickup && document.getElementById('normal-dims-chk').checked) dimSets.push(['三辺サイズ', ['normal-dim-h','normal-dim-w','normal-dim-d']]);
+    if(isPickup) dimSets.push([isDouble ? 'JITBOX①の寸法' : '寸法', ['jitbox-h','jitbox-w','jitbox-d']]);
+    if(isDouble) dimSets.push(['JITBOX②の寸法', ['jitbox2-h','jitbox2-w','jitbox2-d']]);
+    const wtSets = [];
+    if(isPickup) wtSets.push([isDouble ? 'JITBOX①の重量' : '重量', 'jitbox-weight-chk', 'jitbox-weight-input']);
+    if(isDouble) wtSets.push(['JITBOX②の重量', 'jitbox2-weight-chk', 'jitbox2-weight-input']);
+    // 前回の赤枠を消してから確かめる
+    [...dimSets.flatMap(s => s[1]), ...wtSets.map(s => s[2])].forEach(id => { const el = document.getElementById(id); el.style.borderColor = ''; el.style.background = ''; });
+    for(const [label, ids] of dimSets) {
+      const filled = ids.filter(id => val(id));
+      if(filled.length && filled.length < 3) {
+        markBad(ids.find(id => !val(id)));
+        clearOutputsWithError(`${label}はH・W・Dの3つとも入力してください（一部だけだと「W約?mm」のように出品文に出てしまいます）。`);
+        return;
+      }
+    }
+    for(const [label, chkId, inputId] of wtSets) {
+      const v = val(inputId);
+      if(!document.getElementById(chkId).checked || !v) continue;
+      const n = parseFloat(v.replace(/[^0-9.\-]/g,''));
+      // JITBOX・直接引取のみは大型品（100kg超もあり得る）なので上限は見ず、数字になっているかだけを見る
+      if(isNaN(n) || n < WEIGHT_MIN) {
+        markBad(inputId);
+        clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（例：85）。`);
+        return;
+      }
+    }
+  }
   const multiChk = document.getElementById('multi-chk').checked;
   const multiVal = buildMultiSizeText();
   const accPhoto = document.getElementById('acc-photo').checked;
@@ -2483,9 +2526,15 @@ function generate() {
   const normalItems = allAppItems.filter(t => !isLocationItem(t) && !GROUP_B_ITEMS.includes(t) && !appFrees.includes(t) && t !== '__sep__');
   const noLocItems = locMap['__none__'] || [];
   const combinedNoLoc = [...noLocItems, ...normalItems];
-  if(combinedNoLoc.length > 0) {
-    appLines += `・★外装に${combinedNoLoc.join('、')}があります。<BR>\n`;
+  // 項目名に「〜に」を含む物（外装に汚れ・ガラス管に細かいキズ・スタイラスに欠損・弓に損傷）は、
+  // 「外装に」を付けると「外装に外装に汚れがあります。」になるため、1項目1行で「〜があります。」とする
+  const hasOwnPlace = t => t.includes('に');
+  const plainNoLoc = combinedNoLoc.filter(t => !hasOwnPlace(t));
+  const placedNoLoc = combinedNoLoc.filter(hasOwnPlace);
+  if(plainNoLoc.length > 0) {
+    appLines += `・★外装に${plainNoLoc.join('、')}があります。<BR>\n`;
   }
+  placedNoLoc.forEach(t => { appLines += `・★${t}があります。<BR>\n`; });
   // 場所指定コンディション：場所ごとに1行
   Object.entries(locMap).forEach(([key, items]) => {
     if(key === '__none__') return; // 場所未選択分は上でまとめ済み
@@ -3233,6 +3282,32 @@ if(STORE.defaultMode && STORE.defaultMode !== 'check') {
 }
 
 // ===== 自社記録メモの解析（貼付モード用） =====
+// メモの「、」区切りを項目に分ける。
+// 単純に「、」で割ると、場所を2つ以上選んだ項目（[天面、前面]擦りキズ）や、
+// 文の中に「、」がある選択肢（ペダルの動きが渋い、または…）が割れて復元できない。
+// そこで、画面にある選択肢の文言（known）を長い順に先に当て、当たらない所だけ「、」で割る。
+function splitMemoList(raw, known) {
+  const sorted = [...new Set(known)].filter(Boolean).sort((a, b) => b.length - a.length);
+  const out = [];
+  let i = 0;
+  while(i < raw.length) {
+    if(raw[i] === '、') { i++; continue; }
+    let prefix = '';
+    if(raw[i] === '[') {
+      const j = raw.indexOf(']', i);
+      if(j > i) { prefix = raw.slice(i, j + 1); i = j + 1; }
+    }
+    const rest = raw.slice(i);
+    const hit = sorted.find(k => rest.startsWith(k) && (rest.length === k.length || rest[k.length] === '、'));
+    if(hit) { out.push(prefix + hit); i += hit.length; continue; }
+    const j = raw.indexOf('、', i);
+    const end = j < 0 ? raw.length : j;
+    out.push(prefix + raw.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+let lastParseUnrestored = []; // 直前の貼付復元で復元できなかった項目（あればコピーしない）
 function parsePastedMemo() {
   const text = document.getElementById('paste-input').value;
   const resultEl = document.getElementById('parse-result');
@@ -3267,6 +3342,9 @@ function parsePastedMemo() {
 
   // 前回の解析・入力状態をクリアしてから復元（連続解析時の残留防止）
   resetAll();
+  // resetAllは貼付欄も空にするので、貼ったメモを戻す（直してもう一度押せるように）
+  document.getElementById('paste-input').value = text;
+  lastParseUnrestored = [];
 
   // カテゴリ復元
   const CAT_REVERSE = {'ギター・ベース':'guitar','ギター・ベース（エレキ）':'guitar','ギター・ベース（アコースティック）':'guitar','オーディオ':'audio','スピーカー':'speaker','ターンテーブル':'turntable','管楽器':'wind','バイオリン':'violin','バイオリン・ウクレレ':'violin','三線・三味線':'shamisen','三線・三味線（三味線）':'shamisen','三線・三味線（三線）':'shamisen','カートリッジ':'cartridge','真空管':'tube','シンバル':'cymbal','その他（ホビー・書籍・雑貨）':'other','鍵盤楽器':'keyboard','ドラム':'drum','エフェクター':'effector','その他打楽器':'percussion','ギターアンプ':'guitaramp','カメラ':'camera'};
@@ -3298,6 +3376,7 @@ function parsePastedMemo() {
       l.classList.toggle('selected', !!l.querySelector('input:checked'));
     });
   }
+  if(isShamisenCat) buildShamisenSpecs(); // スペック欄を種別に合わせる（外装の行からスペック文を戻すため）
   buildAccCatChks(); // カテゴリ別の付属品チェック欄の表示状態を同期
 
   // ランク復元（今のランク体系にない文字は既定ランクに戻して警告。体系をまたぐとA/B/Cの意味が変わるため）
@@ -3336,8 +3415,13 @@ function parsePastedMemo() {
   // 外装復元：[場所]種類 形式をパース
   const appRaw = (data['外装']||'').trim();
   let appMatched = 0, appTotal = 0;
+  const appUnmatched = []; // 復元できなかった外装の項目
   if(appRaw && appRaw !== 'なし') {
-    const parts = appRaw.split('、');
+    // 三線・三味線のスペック文（胴は綾杉彫りと思われます。など）も外装の行に入るので、復元の対象にする
+    const specSelects = (cat === 'shamisen') ? [...document.querySelectorAll('#shamisen-spec-selects select')] : [];
+    const knownApp = [...document.querySelectorAll('.ach, .grp-b')].map(c => c.value)
+      .concat(specSelects.flatMap(s => [...s.options].map(o => o.value)));
+    const parts = splitMemoList(appRaw, knownApp);
     appTotal = parts.length;
     parts.forEach(part => {
       const locMatch = part.match(/^\[([^\]]+)\](.+)$/);
@@ -3354,13 +3438,18 @@ function parsePastedMemo() {
             if(btn) btn.classList.add('active');
           });
           appMatched++;
-        }
+        } else appUnmatched.push(part);
       } else {
         // 通常項目 or グループB
         const normalChk = document.querySelector(`.ach[value="${escAttr(part)}"]`);
         const grpBChk = document.querySelector(`.grp-b[value="${escAttr(part)}"]`);
         if(normalChk) { normalChk.checked = true; appMatched++; }
         else if(grpBChk) { grpBChk.checked = true; appMatched++; }
+        else {
+          const specSel = specSelects.find(s => [...s.options].some(o => o.value && o.value === part));
+          if(specSel) { specSel.value = part; appMatched++; }
+          else appUnmatched.push(part);
+        }
       }
     });
   }
@@ -3380,11 +3469,19 @@ function parsePastedMemo() {
     });
   }
 
+  // 動確不要品は、メモの「（動確不要品）」の有無だけで決める。
+  // resetAllは直前のカテゴリで既定（その他・その他打楽器ならON）を入れるため、ここで上書きする。
+  // 動作の行が無いメモだけは、復元したカテゴリの既定に従う。
+  document.getElementById('op-toggle').checked = (data['動作'] === undefined) ? (cat === 'other' || cat === 'percussion') : false;
+  toggleOpSection();
+
   // 動作復元：文言そのまま比較
   const opRaw = (data['動作']||'').trim();
   let opMatched = 0, opTotal = 0;
+  const opUnmatched = []; // 復元できなかった動作の項目
   if(opRaw && opRaw !== 'なし') {
-    const parts = opRaw.split('、');
+    const knownOp = [...document.querySelectorAll('.op-base-chk, .och')].map(c => c.value).concat(['固着はありません。', '（動確不要品）']);
+    const parts = splitMemoList(opRaw, knownOp);
     opTotal = parts.length;
     parts.forEach(part => {
       if(part === '（動確不要品）') {
@@ -3444,6 +3541,7 @@ function parsePastedMemo() {
           document.getElementById('no-sound-part').value = noSoundM[1];
           opMatched++;
         }
+        else opUnmatched.push(part);
       }
     });
   }
@@ -3486,8 +3584,8 @@ function parsePastedMemo() {
   }
   // バイオリン系：楽器種別＋サイズ＋弓サイズの復元
   document.getElementById('violin-type-area').classList.toggle('hidden', cat !== 'violin');
-  // 三線・三味線：スペック欄の表示状態のみ同期する（個々のスペック値は自社記録メモに
-  // 含めていないため復元対象外。必要になった時点でメモ側の項目追加とセットで対応する）
+  // 三線・三味線：スペック欄の表示状態を同期する。スペックの値は外装の行から復元済み
+  // （buildShamisenSpecs は選択中の値を引き継ぐ）
   const shamisenAreaRestore = document.getElementById('shamisen-spec-area');
   if(shamisenAreaRestore){
     shamisenAreaRestore.classList.toggle('hidden', cat !== 'shamisen');
@@ -3662,14 +3760,30 @@ function parsePastedMemo() {
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
   resultEl.textContent = `解析完了：外装 ${appMatched}/${appTotal}項目・動作 ${opMatched}/${opTotal}項目を復元しました。`
     + (warnings.length ? ` ※${warnings.join('／')}。生成内容を必ず確認してください。` : '');
+  // 復元できなかった項目があるときは、欠けた出品文をコピーしないよう止める（parseAndCopy が見る）
+  lastParseUnrestored = [...appUnmatched.map(t => `外装「${t}」`), ...opUnmatched.map(t => `動作「${t}」`)];
+  if(lastParseUnrestored.length) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ 復元できなかった項目があるため、コピーしていません（クリップボードは前のままです）：${lastParseUnrestored.join('、')}。`
+      + `②ヤフオク下書き（入力から）に切り替えると、復元できた分は入力済みです。足りない項目を入れてから②で生成してください。`
+      + (warnings.length ? ` ※${warnings.join('／')}。` : '');
+  }
   return true;
 }
 
 function parseAndCopy() {
   const ok = parsePastedMemo();
   if(!ok) return;
+  if(lastParseUnrestored.length) return; // 欠けた出品文はコピーしない（理由は parsePastedMemo が表示済み）
   generate();
-  if(!yahooHTML) return;
+  if(!yahooHTML) {
+    // ③では出力欄が見えないので、生成が止まった理由を貼付欄の下に出す
+    const resultEl = document.getElementById('parse-result');
+    const reason = document.getElementById('out-yahoo').textContent.replace(/^⚠\s*/, '');
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ 生成できなかったため、コピーしていません（クリップボードは前のままです）：${reason || '入力内容を確認してください。'}`;
+    return;
+  }
   copyToClipboard(yahooHTML, 'btn-parse-copy');
 }
 </script>

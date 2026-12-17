@@ -7,6 +7,8 @@
 //   3. 入力値の範囲チェック：範囲外・未入力は生成を止め、clearOutputsWithError で前の出力を残さない
 //   4. カテゴリを変えると外観・動作の自由記入が消える（同じカテゴリを押し直しても消えない）
 //   5. resetAll：何を入れた後でも、リセット後の生成結果が「開いた直後」と1文字も違わない
+//   6. ③メモ貼付と公開文の事故防止（2026-12-17 追加）：取りこぼしたらコピーしない・止まった理由を出す・
+//      読点入りの項目や場所2つの外装が往復で崩れない・二重文や「?mm」「約kg」を公開文に出さない
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -238,6 +240,53 @@ function generateValid(p, store) {
       check(`${tag} リセット後の生成が「開いた直後」と同じ（自社記録メモ）`, got.memo === want.memo, `\n      開いた直後：${want.memo.split('\n')[0]}\n      リセット後：${got.memo.split('\n')[0]}`);
       p.w.close();
     }
+  }
+
+  // ===== 6. ③メモ貼付と公開文の事故防止 =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copies = 0; p.w.copyToClipboard = () => { copies++; };
+    const res = () => p.$('#parse-result');
+    const red = () => ['rgb(204, 0, 0)', '#c00'].includes(res().style.color);
+    const A = t => { const c = p.$$('.ach, .grp-b').find(c => c.value === t); c.checked = true; return c; };
+    const mk = (cat, f) => { p.w.resetAll(); selCat(p, cat); setSize(p); f && f(); p.w.generate(); return { memo: p.g('internalTextCompact'), html: p.g('yahooHTML') }; };
+    const paste = memo => { p.$('#paste-input').value = memo; const c0 = copies; p.w.parseAndCopy(); return { copied: copies > c0, kept: p.$('#paste-input').value === memo }; };
+
+    let g = mk('audio', () => { const c = A('擦りキズ'); p.w.toggleLocBtns(c); [...c.closest('.loc-row').querySelectorAll('.loc-btn')].slice(1, 3).forEach(b => p.w.toggleLoc(b)); });
+    let r = paste(g.memo);
+    check(`${tag} ③ 場所2つの外装が往復で同じ出品文になり、コピーされる`, r.copied && !red() && p.g('yahooHTML') === g.html, res().textContent);
+    check(`${tag} ③ 解析後も貼付欄にメモが残る`, r.kept);
+    g = mk('drum', () => { p.$$('.och').find(c => c.value.startsWith('ペダル')).checked = true; });
+    r = paste(g.memo);
+    check(`${tag} ③ 読点入りの動作文（ドラム）が往復で崩れない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
+    g = mk('guitar'); selCat(p, 'other'); r = paste(g.memo);
+    check(`${tag} ③ 直前に「その他」を選んでいても◆動作◆が消えない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
+    r = paste('商品ランク：A | カテゴリ：オーディオ | 状態：やや傷や汚れあり\n外装：謎のキズ | 外装自由記入：なし\n動作：出音確認済です。 | 動作自由記入：なし\nサイズ：ヤマト運輸140サイズ | 付属：写真の通り');
+    check(`${tag} ③ 復元できない項目があればコピーせず赤で知らせる`, !r.copied && red() && res().textContent.includes('謎のキズ'), res().textContent);
+    g = mk('guitar'); r = paste(g.memo.replace(/サイズ：/, 'サイズ：約150kg '));
+    check(`${tag} ③ 生成が止まったらコピーせず理由を出す`, !r.copied && red() && res().textContent.includes('生成できなかった'), res().textContent);
+
+    p.w.resetAll(); selCat(p, 'guitar'); p.$('input[name="guitar-type"][value="acoustic"]').checked = true; p.w.onGuitarTypeChange();
+    A('サドルに摩耗があります。'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：アコギの項目が「があります。があります。」にならない`, p.g('yahooHTML').includes('・★サドルに摩耗があります。<') && !p.g('yahooHTML').includes('があります。があります'));
+    p.w.resetAll(); selCat(p, 'tube'); A('外装に汚れ'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：「外装に外装に」にならない`, p.g('yahooHTML').includes('・★外装に汚れがあります。') && !p.g('yahooHTML').includes('外装に外装に'));
+    p.w.resetAll(); selCat(p, 'wind'); p.$('#kotchaku-chk').checked = true; p.$('#modori-chk').checked = true;
+    selCat(p, 'audio'); p.$('#no-sound-chk').checked = true; selCat(p, 'guitar'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：カテゴリを変えると隠れた動作欄（固着・戻り・出音しない）が出ない`, !!p.g('yahooHTML') && !/固着|戻り|出音しませんでした/.test(p.g('yahooHTML')));
+    p.w.resetAll(); selCat(p, 'audio'); setSize(p); p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims(); p.$('#normal-dim-h').value = '300'; p.w.generate();
+    check(`${tag} 公開文：三辺が一部だけなら止める（「W約?mm」を出さない）`, p.g('yahooHTML') === '');
+    if (p.g('STORE').carriers.includes('JITBOX')) {
+      p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, 'JITBOX');
+      ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = '８５'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量が数字でなければ止める（「約kg」を出さない）`, p.g('yahooHTML') === '');
+      p.$('#jitbox-weight-input').value = '120'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量は100kg超でも通す`, p.g('yahooHTML').includes('約120kg'));
+    }
+    check(`${tag} 6. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
   }
 
   console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);
