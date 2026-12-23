@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.23-ledger-csvui</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.23-ledger-csvui2</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -727,7 +727,7 @@ const DEFAULT_STORES = {
     shortName: 'ESR幸浦用',          // 画面右上・トップページのタイルの表示（2026-12-11 変更）。出力HTMLの店舗名とは別
     address: '', phone: '', hours: '', closedDay: '', // 幸浦の出力には店舗の住所・電話・営業時間・定休日を載せていない
     shippingArea: '神奈川県',
-    shippingCity: '横浜市', // CSV「商品発送元の市区町村」列用（未確認：幸浦はCSV出力を使っていなかったため実値の確認が要る）
+    shippingCity: '横浜市金沢区幸浦', // CSV「商品発送元の市区町村」列用（2026-12-23 アキヒロ確認）
     freqCityText: '神奈川県横浜市',
     freqHz: '50', // 関東エリアのため50Hz
     contactEmail: 'playmart045@gmail.com', // 実テンプレートより確認
@@ -749,7 +749,7 @@ const DEFAULT_STORES = {
     jitboxVehicle: '4トン車',
     jitboxHokkaidoFeeText: '(道内のエリアにより49,720から55,880円(税込)/本程度の配送料を頂戴いたします。)',
     // shippingGroupMap は未設定（ストアクリエイターProの配送グループ番号が未確認）→ CSVの配送グループ列は空欄になる
-    unconfirmed: ['shippingCity', 'shippingGroupMap', 'hasConveniPayment'],
+    unconfirmed: ['shippingGroupMap', 'hasConveniPayment'],
   },
 };
 // showOnLandingPageをfalseにする、または省略すると、準備中の店舗をトップページのタイルから除外できる

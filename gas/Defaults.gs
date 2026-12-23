@@ -107,7 +107,7 @@ var DEFAULT_MASTERS = {
       "hours": "",
       "closedDay": "",
       "shippingArea": "神奈川県",
-      "shippingCity": "横浜市",
+      "shippingCity": "横浜市金沢区幸浦",
       "freqCityText": "神奈川県横浜市",
       "freqHz": "50",
       "contactEmail": "playmart045@gmail.com",
@@ -131,7 +131,6 @@ var DEFAULT_MASTERS = {
       "jitboxVehicle": "4トン車",
       "jitboxHokkaidoFeeText": "(道内のエリアにより49,720から55,880円(税込)/本程度の配送料を頂戴いたします。)",
       "unconfirmed": [
-        "shippingCity",
         "shippingGroupMap",
         "hasConveniPayment"
       ]
