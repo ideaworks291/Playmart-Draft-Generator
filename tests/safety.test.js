@@ -15,6 +15,8 @@
 //   9. 西濃運輸の個口サイズは数字だけ・自由記入の注意のツールチップ・見出しのタグの並び（2026-12-18 追加）
 //  10. 使いにくさ：コピー前だけリセットを確認・出音の矛盾の警告・押し直しや種別切替でチェックを残す・
 //      サイズのエラー文・「と見受けられます」・数字キーボード（2026-12-18 追加）
+//  11. 黙って変わる・抜ける：ランク変更で動作が既定に戻らない・「動作：なし」・知らない傷の場所・
+//      バイオリンのサイズなし・個口サイズの空欄（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -488,6 +490,104 @@ function generateValid(p, store) {
     const numIds = ['size-input', 'weight-input', 'normal-dim-h', 'jitbox-h', 'jitbox-weight-input', 'cymbal-diameter-input'];
     check(`${tag} 数値の欄に inputmode が付いている`, numIds.filter(id => p.$('#' + id).tagName === 'INPUT').every(id => ['numeric', 'decimal'].includes(p.$('#' + id).inputMode || p.$('#' + id).getAttribute('inputmode'))),
       numIds.map(id => `${id}=${p.$('#' + id).getAttribute('inputmode')}`).join(' '));
+    p.w.close();
+  }
+
+  // ===== 11. 黙って変わる・抜ける（2026-12-24 追加） =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks}]`;
+    const base = () => p.$$('.op-base-chk:checked').map(c => c.value);
+    const pick = v => p.$$('.op-base-chk').find(c => c.value === v).click(); // 人の操作と同じく change も起きる
+    const setCat = c => {
+      p.w.resetAll(); selCat(p, c);
+      p.$('#op-toggle').checked = false; p.w.toggleOpSection();
+      setSize(p);
+      if (c === 'cymbal') p.$('#cymbal-diameter-input').value = '40';
+    };
+    const rankKeys = p.$$('#rank-main .btn, .btn-rare').map(b => b.dataset.v);
+    const auto = p.g('RANK_CFG').autoCheckFirst;
+    const stem = v => v.replace('動作未確認となります。', '動作未確認です。');
+
+    // 全カテゴリ×全ランクの組：選んだ動作はそのまま残るか、残せないときは全部外れて注意が出る。別の動作には変わらない
+    const bad = [];
+    let n = 0;
+    for (const c of p.$$('#cat-group .cat-btn').map(b => b.dataset.v)) for (const a of rankKeys) {
+      setCat(c); selRank(p, a);
+      const vals = p.$$('.op-base-chk').map(x => x.value);
+      for (const b of rankKeys) {
+        if (a === b) continue;
+        for (const v of vals) {
+          selRank(p, a); p.w.buildOpBase(); // 既定に戻してから選ぶ
+          if (base().includes(v)) continue; // 既定のままの物は下で別に見る
+          pick(v); selRank(p, b); n++;
+          const now = base();
+          const kept = now.length === 1 && stem(now[0]) === stem(v);
+          const told = now.length === 0 && !p.hidden('op-base-note') && !p.$$('.op-base-chk').some(x => stem(x.value) === stem(v));
+          if (!kept && !told) bad.push(`${c} ${a}→${b} ${v} → ${now.join(',') || 'なし'}`);
+        }
+      }
+    }
+    check(`${tag} ランクを変えても選んだ動作が別の動作に変わらない（${n}通り）`, n > 0 && bad.length === 0, bad.slice(0, 5).join('\n    '));
+
+    // 触っていなければ、今までどおりランクごとの既定になる
+    setCat('audio'); selRank(p, 'G'); p.w.buildOpBase();
+    const g = base(); selRank(p, auto[0]);
+    const c1 = base(); selRank(p, 'G');
+    check(`${tag} 動作を触っていなければランクごとの既定のまま`, g.length === 0 && c1.join() === '出音確認済です。' && base().length === 0, `${g} / ${c1} / ${base()}`);
+    // 既定のチェックを自分で外したら、ランクを変えても勝手に付かない
+    setCat('audio'); selRank(p, auto[0]); pick('出音確認済です。'); selRank(p, auto[1]);
+    check(`${tag} 外した「出音確認済です。」がランク変更で付き直さない`, base().length === 0, base().join());
+    // 1つしか選べないランクへ2つ選んだまま移ったら、推測せず外して注意を出す。選び直すと消える
+    setCat('audio'); selRank(p, 'G'); pick('通電確認済です。'); pick('出音しませんでした。'); selRank(p, auto[0]); p.w.generate();
+    check(`${tag} 引き継げない2つの選択は外して、欄と出力の上に注意を出す`,
+      base().length === 0 && !p.hidden('op-base-note') && p.$('#gen-warning').textContent.includes('通電確認済です。'), p.$('#gen-warning').textContent);
+    pick('出音しませんでした。'); p.w.generate();
+    check(`${tag} 選び直すと注意が消える`, p.hidden('op-base-note') && !p.$('#gen-warning').textContent.includes('引き継げません'));
+    // シンバルのランク変更で外装のチェックと場所が残る
+    setCat('cymbal'); selRank(p, auto[0]); p.$('.loc-row .loc-btn').click();
+    const item = p.$('.ach:checked').value, loc = p.$('.loc-btn.active').dataset.loc;
+    selRank(p, auto[1]);
+    check(`${tag} シンバルのランクを変えても外装と場所が残る`,
+      p.$$('.ach:checked').map(x => x.value).join() === item && p.$$('.loc-btn.active').map(x => x.dataset.loc).join() === loc);
+
+    // ③メモ貼付
+    let copied = 0;
+    p.w.copyToClipboard = () => { copied++; return true; };
+    const paste = m => { copied = 0; p.$('#paste-input').value = m; p.w.parseAndCopy(); return p.$('#parse-result').textContent; };
+    const memo = o => `商品ランク：${auto[0]} | カテゴリ：${o.c || 'オーディオ'}\n外装：${o.a || 'なし'} | 外装自由記入：なし\n`
+      + `動作：${o.o || 'なし'} | 動作自由記入：なし\nサイズ：${o.s || ''}${p.g('STORE').defaultCarrier}100サイズ | 付属：写真の通り`;
+    let msg = paste(memo({}));
+    check(`${tag} ③「動作：なし」で「出音確認済です。」が出ない（注意は出る）`,
+      copied === 1 && !p.g('yahooHTML').includes('出音確認済') && msg.includes('動作の項目が1つも'), msg);
+    setCat('audio');
+    const row = p.$$('.loc-row').find(r => r.querySelector('.ach').value === 'サビ');
+    const known = row.querySelector('.loc-btn:not([data-loc="全体的に"])').dataset.loc;
+    msg = paste(memo({ a: `[${known}、謎の場所]サビ`, o: '出音確認済です。' }));
+    check(`${tag} ③知らない傷の場所があればコピーを止めて知らせる`, copied === 0 && msg.includes('謎の場所'), msg);
+    msg = paste(memo({ a: `[${known}]サビ`, o: '出音確認済です。' }));
+    check(`${tag} ③知っている場所だけなら今までどおりコピーする`, copied === 1 && p.g('yahooHTML').includes(`${known}にサビ`), msg);
+    for (const [s, label] of [['', 'サイズなし'], ['バイオリン9/9 ', '選択肢に無いサイズ'], ['バイオリン4/4（弓9/9） ', '選択肢に無い弓のサイズ']]) {
+      msg = paste(memo({ c: 'バイオリン', s, o: '出音確認済です。' }));
+      check(`${tag} ③バイオリン：${label}ならコピーを止める`, copied === 0 && msg.includes('サイズ「'), msg);
+    }
+    msg = paste(memo({ c: 'バイオリン', s: 'バイオリン3/4 ', o: '出音確認済です。' }));
+    check(`${tag} ③バイオリン：サイズがあれば今までどおり戻る`, copied === 1 && p.g('yahooHTML').includes('バイオリン3/4'), msg);
+
+    // 複数個口の空欄
+    setCat('audio');
+    p.$('#multi-chk').checked = true; p.w.toggleMulti();
+    p.$('.multi-size-input').value = '100'; p.w.addMultiGroupRow(); p.w.generate();
+    check(`${tag} 個口サイズに空欄があれば止めて、どの行かを知らせる`,
+      !p.g('yahooHTML') && p.$('#out-yahoo').textContent.includes('個口2'), p.$('#out-yahoo').textContent);
+    p.$$('.multi-size-input')[1].value = '100'; p.w.generate();
+    check(`${tag} 埋めれば生成でき、合計個口数が合う`,
+      p.g('internalText').includes('合計2個口') && !p.$$('.multi-size-input')[1].style.borderColor, p.g('internalText'));
+    setCarrier(p, '直接引取のみ');
+    ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+    p.$$('.multi-size-input').forEach(e => { e.value = ''; });
+    p.w.generate();
+    check(`${tag} 直接引取のみなら、隠れた個口欄の空欄では止まらない`, !!p.g('yahooHTML'), p.$('#out-yahoo').textContent);
     p.w.close();
   }
 
