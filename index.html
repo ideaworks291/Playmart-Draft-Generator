@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix4</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix5</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -1649,10 +1649,17 @@ function nearestCymbalInch(cm) {
   );
 }
 
+// 直径（cm）を数にする。「40」「約40」「40cm」だけを通し、ほかは NaN にして止める。
+// parseFloat だけで読むと「16インチ」が 16cm、「40,5」が 40cm になり、違うサイズで出品文に出ていた
+function parseDiameter(v) {
+  const m = String(v).normalize('NFKC').trim().match(/^約?\s*(\d+(?:\.\d+)?)\s*(?:cm|センチ)?$/i);
+  return m ? parseFloat(m[1]) : NaN;
+}
+
 function updateCymbalDiameterPreview() {
   const cm = document.getElementById('cymbal-diameter-input').value.trim();
   const preview = document.getElementById('cymbal-diameter-preview');
-  const num = parseFloat(cm);
+  const num = parseDiameter(cm);
   if(!cm || isNaN(num)) { preview.textContent = ''; return; }
   const inch = nearestCymbalInch(num);
   preview.textContent = `→ ${inch}インチ／${num}cm`;
@@ -1670,7 +1677,7 @@ function nearestDrumInch(cm) {
 function updateDrumDiameterPreview() {
   const cm = document.getElementById('drum-diameter-input').value.trim();
   const preview = document.getElementById('drum-diameter-preview');
-  const num = parseFloat(cm);
+  const num = parseDiameter(cm);
   if(!cm || isNaN(num)) { preview.textContent = ''; return; }
   const inch = nearestDrumInch(num);
   preview.textContent = `→ ${inch}インチ／${num}cm`;
@@ -2210,11 +2217,11 @@ function updateShippingSummary() {
   const multiChk = document.getElementById('multi-chk').checked;
   const multiVal = buildMultiSizeText();
   const cymbalDiameterVal = document.getElementById('cymbal-diameter-input').value.trim();
-  const cymbalDiameterNum = parseFloat(cymbalDiameterVal);
+  const cymbalDiameterNum = parseDiameter(cymbalDiameterVal);
   const cymbalDiameterFmt = (cat === 'cymbal' && !isNaN(cymbalDiameterNum)) ? `${nearestCymbalInch(cymbalDiameterNum)}インチ／${cymbalDiameterNum}cm` : '';
   const drumDiameterChk = document.getElementById('drum-diameter-chk').checked;
   const drumDiameterVal = document.getElementById('drum-diameter-input').value.trim();
-  const drumDiameterNum = parseFloat(drumDiameterVal);
+  const drumDiameterNum = parseDiameter(drumDiameterVal);
   const drumDiameterFmt = (cat === 'drum' && drumDiameterChk && !isNaN(drumDiameterNum)) ? `${nearestDrumInch(drumDiameterNum)}インチ／${drumDiameterNum}cm` : '';
   const violinSizeFmt = (cat === 'violin') ? document.getElementById('violin-size-select').value : '';
   const bowSizeChk = document.getElementById('bow-size-chk').checked;
@@ -2437,7 +2444,8 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 }
 
 // 重量が1つの数字として読めるか。parseFloat だけだと「2.4.5」を 2.4 と読んで通し、「約2.4.5kg」と出していた
-function isPlainWeight(v) { return /^(\d+\.?\d*|\.\d+)$/.test(v.replace(/[^0-9.\-]/g, '')); }
+// 数字のほかに付けてよいのは「約」とkgの書き方だけ。前は数字以外を捨てて読んでいたので「90g」が90kg、「1kg5」が15kgになっていた
+function isPlainWeight(v) { return /^約?\s*(\d+\.?\d*|\.\d+)\s*(kg|キロ(グラム)?)?$/i.test(v.normalize('NFKC').trim()); }
 
 // 入力不備の赤い枠を消す。赤は「今止まっている欄」だけに出す（打ち直したとき・生成し直すとき・リセットのとき）。
 // 赤くしていない欄には触らない（枠の色を直接書いてある欄があるため、背景の色で見分ける）
@@ -2450,7 +2458,7 @@ function clearAllFieldErrors() { document.querySelectorAll('input, select').forE
 
 function generate() {
   clearAllFieldErrors();
-  ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input'].forEach(id => {
+  ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input','drum-diameter-input'].forEach(id => {
     const el = document.getElementById(id);
     if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
   });
@@ -2503,30 +2511,30 @@ function generate() {
     return;
   }
   if(cat === 'cymbal' && cymbalDiameterVal) {
-    const n = parseFloat(cymbalDiameterVal);
+    const n = parseDiameter(cymbalDiameterVal);
     if(isNaN(n) || n < DIAMETER_MIN || n > DIAMETER_MAX) {
       document.getElementById('cymbal-diameter-input').style.borderColor = '#c00';
       document.getElementById('cymbal-diameter-input').style.background = '#fff0f0';
       document.getElementById('cymbal-diameter-input').focus();
-      clearOutputsWithError(`直径の値「${cymbalDiameterVal}cm」が不正です。${DIAMETER_MIN}〜${DIAMETER_MAX}cmの範囲で入力してください。`);
+      clearOutputsWithError(`直径の値「${cymbalDiameterVal}」が不正です。インチではなくcmの数字だけを、${DIAMETER_MIN}〜${DIAMETER_MAX}の範囲で入力してください（例：40）。`);
       return;
     }
   }
-  const cymbalDiameterNum = parseFloat(cymbalDiameterVal);
+  const cymbalDiameterNum = parseDiameter(cymbalDiameterVal);
   const cymbalDiameterFmt = (cat === 'cymbal' && !isNaN(cymbalDiameterNum)) ? `${nearestCymbalInch(cymbalDiameterNum)}インチ／${cymbalDiameterNum}cm` : '';
   const drumDiameterChk = document.getElementById('drum-diameter-chk').checked;
   const drumDiameterVal = document.getElementById('drum-diameter-input').value.trim();
   if(cat === 'drum' && drumDiameterChk && drumDiameterVal) {
-    const n = parseFloat(drumDiameterVal);
+    const n = parseDiameter(drumDiameterVal);
     if(isNaN(n) || n < DIAMETER_MIN || n > DIAMETER_MAX) {
       document.getElementById('drum-diameter-input').style.borderColor = '#c00';
       document.getElementById('drum-diameter-input').style.background = '#fff0f0';
       document.getElementById('drum-diameter-input').focus();
-      clearOutputsWithError(`直径の値「${drumDiameterVal}cm」が不正です。${DIAMETER_MIN}〜${DIAMETER_MAX}cmの範囲で入力してください。`);
+      clearOutputsWithError(`直径の値「${drumDiameterVal}」が不正です。インチではなくcmの数字だけを、${DIAMETER_MIN}〜${DIAMETER_MAX}の範囲で入力してください（例：36）。`);
       return;
     }
   }
-  const drumDiameterNum = parseFloat(drumDiameterVal);
+  const drumDiameterNum = parseDiameter(drumDiameterVal);
   const drumDiameterFmt = (cat === 'drum' && drumDiameterChk && !isNaN(drumDiameterNum)) ? `${nearestDrumInch(drumDiameterNum)}インチ／${drumDiameterNum}cm` : '';
   const violinSizeFmt = (cat === 'violin') ? document.getElementById('violin-size-select').value : '';
   const bowSizeChk = document.getElementById('bow-size-chk').checked;
@@ -2576,7 +2584,7 @@ function generate() {
       document.getElementById('weight-input').style.borderColor = '#c00';
       document.getElementById('weight-input').style.background = '#fff0f0';
       document.getElementById('weight-input').focus();
-      clearOutputsWithError(`重量の値「${weightVal}kg」が不正です。${WEIGHT_MIN}〜${WEIGHT_MAX}kgの範囲で入力してください。`);
+      clearOutputsWithError(`重量の値「${weightVal}」が不正です。kgの数字だけを、${WEIGHT_MIN}〜${WEIGHT_MAX}の範囲で入力してください（例：2.4）。`);
       return;
     }
   }
@@ -2596,6 +2604,13 @@ function generate() {
     if(isDouble) wtSets.push(['JITBOX②の重量', 'jitbox2-weight-chk', 'jitbox2-weight-input']);
     // 前回の赤枠を消してから確かめる
     [...dimSets.flatMap(s => s[1]), ...wtSets.map(s => s[2])].forEach(id => { const el = document.getElementById(id); el.style.borderColor = ''; el.style.background = ''; });
+    // チェックだけ入れて値が空だと、その行が黙って抜けるので知らせる（止めはしない）
+    const emptyChecked = [];
+    if(!isPickup && weightChk && !weightVal) emptyChecked.push('重量');
+    if(!isPickup && document.getElementById('normal-dims-chk').checked && !['normal-dim-h','normal-dim-w','normal-dim-d'].some(val)) emptyChecked.push('三辺サイズ');
+    wtSets.forEach(([label, chkId, inputId]) => { if(document.getElementById(chkId).checked && !val(inputId)) emptyChecked.push(label); });
+    if(cat === 'drum' && drumDiameterChk && !drumDiameterVal) emptyChecked.push('直径');
+    if(emptyChecked.length) lastGenWarnings.push(`「${emptyChecked.join('」「')}」は、チェックが入っていますが値が空のため、出品文に出ていません`);
     for(const [label, ids] of dimSets) {
       const filled = ids.filter(id => val(id));
       if(filled.length && filled.length < 3) {
@@ -2611,7 +2626,7 @@ function generate() {
       // JITBOX・直接引取のみは大型品（100kg超もあり得る）なので上限は見ず、数字になっているかだけを見る
       if(/[,、]/.test(v) || !isPlainWeight(v) || isNaN(n) || n < WEIGHT_MIN) {
         markBad(inputId);
-        clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（例：85）。`);
+        clearOutputsWithError(`${label}の値「${v}」が不正です。kgの数字だけを半角で入力してください（例：85）。`);
         return;
       }
     }
@@ -2705,6 +2720,8 @@ function generate() {
     const soundNg = opBase.some(o => o === '出音しませんでした。' || o === '出音しません。') || (noSoundChk && !noSoundPart);
     if(soundOk && soundNg) lastGenWarnings.push('「出音確認済」と、部位の無い「出音しませんでした」が両方付いています。どちらか一方にするか、出音しない部位を入れてください');
   }
+  if(opBase.some(o => /^(出音|音出し|シャッター動作)確認済/.test(o)) && opBase.some(o => o.startsWith('動作未確認'))) lastGenWarnings.push('動作の「確認済」と「動作未確認」が両方付いています。どちらか一方にしてください');
+  if(noKotchakuChk && kotchakuLine) lastGenWarnings.push('「固着はありません」と「固着があります」が両方付いています。どちらか一方にしてください');
   if(opToggle && opBaseLost.length) lastGenWarnings.push(`ランクなどを変えたため、動作の「${opBaseLost.join('」「')}」を引き継げませんでした。動作を選び直してください`);
   if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
   // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
@@ -3687,7 +3704,25 @@ function parsePastedMemo() {
     const knownOp = [...document.querySelectorAll('.op-base-chk, .och')].map(c => c.value).concat(['固着はありません。', '（動確不要品）']);
     const parts = splitMemoList(opRaw, knownOp);
     opTotal = parts.length;
-    parts.forEach(part => {
+    // 「出音しませんでした。」は「基本」と「追加不具合」の両方にある。メモは基本→追加の順に並ぶので、
+    // 先頭から基本の選択肢の順に続いている間だけ基本とみなす。前は追加の方も基本に入れていて、
+    // 先に戻した「通電確認済です。」などが排他で外れ、黙って消えていた
+    const baseVals = [...document.querySelectorAll('.op-base-chk')].map(c => c.value);
+    const baseIsExclusive = !!document.querySelector('.op-base-chk[onchange]');
+    let baseRun = 0, lastBase = -1;
+    while(baseRun < parts.length && !(baseIsExclusive && baseRun === 1)) {
+      const idx = baseVals.indexOf(parts[baseRun]);
+      if(idx <= lastBase) break;
+      lastBase = idx; baseRun++;
+    }
+    const noSoundShown = document.getElementById('no-sound-area').style.display !== 'none';
+    parts.forEach((part, i) => {
+      if(part === '出音しませんでした。' && i >= baseRun && noSoundShown) {
+        document.getElementById('no-sound-chk').checked = true;
+        toggleNoSound();
+        opMatched++;
+        return;
+      }
       if(part === '（動確不要品）') {
         document.getElementById('op-toggle').checked = true;
         toggleOpSection();
@@ -3705,8 +3740,10 @@ function parsePastedMemo() {
         // ただしオーディオ/ターンテーブル/スピーカー/ギターアンプ/カメラのG・Jランクと
         // 鍵盤楽器は複数選択可の設計（onchange属性なし）なので、その場合は他を外さない。
         const isExclusiveGroup = baseChk.hasAttribute('onchange');
-        if(isExclusiveGroup) {
-          document.querySelectorAll('.op-base-chk').forEach(c => { if(c !== baseChk) c.checked = false; });
+        // 1つしか選べない欄に2つ目が来たら、先の項目を黙って外さず、復元できなかった扱いにする
+        if(isExclusiveGroup && [...document.querySelectorAll('.op-base-chk')].some(c => c !== baseChk && c.checked)) {
+          opUnmatched.push(part);
+          return;
         }
         baseChk.checked = true;
         opMatched++;
@@ -3766,6 +3803,8 @@ function parsePastedMemo() {
   }
 
   // サイズ復元
+  // 重量のチェックはギターだけ最初からON。メモに重量が無いだけで「値が空」の注意を出さないよう、外してから戻す
+  document.getElementById('weight-chk').checked = false; toggleWeight();
   let sizeRaw = (data['サイズ']||'').trim();
   let sizeMatched = false;
   const sizeParseWarnings = []; // 自店舗非対応の配送方法など、復元時に補正した内容の警告メッセージ

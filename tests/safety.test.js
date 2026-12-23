@@ -17,6 +17,8 @@
 //      サイズのエラー文・「と見受けられます」・数字キーボード（2026-12-18 追加）
 //  11. 黙って変わる・抜ける：ランク変更で動作が既定に戻らない・「動作：なし」・知らない傷の場所・
 //      バイオリンのサイズなし・個口サイズの空欄・今の体系に無いランク・重量「2.4.5」（2026-12-24 追加）
+//  12. 点検で見つけた5件：基本と追加の「出音しませんでした。」の取り違え・直径のインチ・重量の単位・
+//      矛盾する動作・チェックだけの空欄（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -659,6 +661,88 @@ function generateValid(p, store) {
     p.$$('.multi-size-input').forEach(e => { e.value = ''; });
     p.w.generate();
     check(`${tag} 直接引取のみなら、隠れた個口欄の空欄では止まらない`, !!p.g('yahooHTML'), p.$('#out-yahoo').textContent);
+    p.w.close();
+  }
+
+  // ===== 12. 点検で見つけた5件（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 点検`;
+    let copied = 0; p.w.copyToClipboard = () => { copied++; return true; };
+    const start = (cat, rank) => {
+      p.w.resetAll(); selCat(p, cat); if (rank) selRank(p, rank);
+      setCarrier(p, p.g('STORE').defaultCarrier); setSize(p);
+      if (cat === 'cymbal') p.$('#cymbal-diameter-input').value = '40';
+      p.$('#op-toggle').checked = false; p.w.toggleOpSection();
+    };
+    const gen = () => { p.w.generate(); return p.g('yahooHTML'); };
+    const warn = () => p.$('#gen-warning').textContent;
+    const stop = () => p.$('#out-yahoo').textContent;
+    const shown = id => p.$('#' + id).style.display !== 'none';
+
+    // ①② → メモ → ③ で、基本の動作と「出音しませんでした。」が両方戻る（全カテゴリ・全ランク・新旧の書式）
+    const ranks = p.$$('#rank-main .btn, .btn-rare').map(b => b.dataset.v);
+    for (const cat of p.$$('.cat-btn').map(b => b.dataset.v)) for (const rank of ranks) {
+      start(cat, rank);
+      if (!shown('no-sound-area')) continue;
+      const bases = p.$$('.op-base-chk').map(c => c.value);
+      const bad = [];
+      for (const base of [null, ...bases]) for (const extra of [false, true]) {
+        start(cat, rank);
+        p.$$('.op-base-chk').forEach(c => { c.checked = c.value === base; });
+        if (extra && p.$('.och')) p.$('.och').checked = true;
+        p.$('#no-sound-chk').checked = true; p.w.toggleNoSound();
+        const before = gen(), memos = [p.g('internalTextCompact'), p.g('internalTextLegacy')];
+        for (const m of memos) {
+          copied = 0; p.$('#paste-input').value = m; p.w.parseAndCopy();
+          if (!before || p.g('yahooHTML') !== before || copied !== 1) bad.push(`${base}${extra ? '＋追加' : ''}`);
+        }
+      }
+      check(`${tag} ${cat}/${rank} 基本の動作＋「出音しませんでした。」が③でも同じ出品文になる`, !bad.length, [...new Set(bad)].join('、'));
+    }
+    // 1つしか選べない欄に2つ書かれたメモは、片方を黙って捨てずに止める
+    start('guitar'); p.$$('.op-base-chk').forEach(c => { c.checked = c.value === '通電確認済です。'; }); gen();
+    copied = 0; p.$('#paste-input').value = p.g('internalTextCompact').replace('通電確認済です。', '通電確認済です。、動作未確認です。'); p.w.parseAndCopy();
+    check(`${tag} ③基本の動作が2つあるメモはコピーを止める`, copied === 0 && p.$('#parse-result').textContent.includes('動作未確認です。'), p.$('#parse-result').textContent);
+
+    // 直径
+    for (const cat of ['cymbal', 'drum']) {
+      const dia = v => { start(cat); if (cat === 'drum') p.$('#drum-diameter-chk').checked = true; p.$(`#${cat}-diameter-input`).value = v; return gen(); };
+      for (const v of ['16インチ', '14"', '40,5', '40.5.1', '40-5']) check(`${tag} ${cat}の直径「${v}」は止める`, !dia(v) && stop().includes('直径'), stop().slice(0, 90));
+      for (const [v, n] of [['40', '40'], ['40cm', '40'], ['約40.5', '40.5'], ['４０', '40']]) check(`${tag} ${cat}の直径「${v}」は通る`, (dia(v) || '').includes(`／${n}cm】`), stop().slice(0, 90));
+    }
+    // 重量
+    const weigh = v => { start('audio'); p.$('#weight-chk').checked = true; p.$('#weight-input').value = v; return gen(); };
+    for (const v of ['90g', '1kg5', '2 4', '2kg500', '2.4lb']) check(`${tag} 重量「${v}」は止める`, !weigh(v) && stop().includes('重量'), stop().slice(0, 90));
+    for (const v of ['3kg', '3 kg', '3KG', '3㎏', '3ｋｇ', '3キロ', '約3', '約３kg']) check(`${tag} 重量「${v}」は通る`, (weigh(v) || '').includes('・約3kg<BR>'), stop().slice(0, 90));
+    start('audio'); setCarrier(p, '直接引取のみ'); p.$('#jitbox-weight-chk').checked = true; p.$('#jitbox-weight-input').value = '900g';
+    check(`${tag} 直接引取のみの重量「900g」も止める`, !gen() && stop().includes('重量'), stop().slice(0, 90));
+
+    // 矛盾する動作（止めずに注意）
+    const pickBase = vals => p.$$('.op-base-chk').forEach(c => { c.checked = vals.some(v => c.value.startsWith(v)); });
+    for (const [cat, rank] of [['keyboard', null], ['audio', 'G']]) {
+      start(cat, rank); pickBase(['出音確認済', '動作未確認']);
+      check(`${tag} ${cat} 確認済と動作未確認の両方なら注意を出す`, !!gen() && warn().includes('動作未確認'), warn());
+      start(cat, rank); pickBase(['通電確認済', '動作未確認']);
+      check(`${tag} ${cat} 通電確認済と動作未確認だけなら注意しない`, !!gen() && !warn().includes('動作未確認'), warn());
+    }
+    start('wind'); p.$('#no-kotchaku-chk').checked = true;
+    check(`${tag} 固着なしだけなら注意しない`, !!gen() && !warn(), warn());
+    p.$('#kotchaku-chk').checked = true;
+    check(`${tag} 固着のありとなしの両方なら注意を出す`, !!gen() && warn().includes('固着'), warn());
+
+    // チェックだけ入れて空欄（止めずに注意）
+    const empty = (cat, id, word, carrier) => {
+      start(cat); if (carrier) setCarrier(p, carrier); gen();
+      const quiet = !warn().includes('値が空'); p.$('#' + id).checked = true;
+      check(`${tag} ${carrier || ''}${word}のチェックだけで空欄なら注意を出す`, quiet && !!gen() && warn().includes(`「${word}」`) && warn().includes('値が空'), warn() || stop().slice(0, 90));
+    };
+    empty('audio', 'weight-chk', '重量'); empty('audio', 'normal-dims-chk', '三辺サイズ'); empty('drum', 'drum-diameter-chk', '直径');
+    empty('audio', 'jitbox-weight-chk', '重量', '直接引取のみ');
+    start('guitar'); p.$('#weight-chk').checked = true; p.$('#weight-input').value = ''; gen();
+    p.$('#paste-input').value = p.g('internalTextCompact'); p.w.parseAndCopy();
+    check(`${tag} ③重量の無いギターのメモでは、空欄の注意を出さない`, !!p.g('yahooHTML') && !p.$('#parse-result').textContent.includes('値が空'), p.$('#parse-result').textContent);
+    start('audio'); p.$('#weight-chk').checked = true; setCarrier(p, '直接引取のみ');
+    check(`${tag} 隠れた重量欄の空欄では注意しない`, !!gen() && !warn().includes('値が空'), warn());
     p.w.close();
   }
 
