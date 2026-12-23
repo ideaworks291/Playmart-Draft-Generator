@@ -186,6 +186,22 @@ function generateValid(p, store) {
         first && hadItem && p.g('yahooHTML') === '' && p.g('internalTextCompact') === '' && p.g('lastGeneratedItem') === null
           && p.$('#out-yahoo').textContent.startsWith('⚠') && p.$('#out-internal').textContent.startsWith('⚠'),
         `出力：${p.$('#out-yahoo').textContent.slice(0, 60)}`);
+      // 止めた理由は①②の出力欄に赤の太字で出し、コピーしていないことも書く。直して生成・リセットすれば消える（2026-12-24 追加）
+      const red = () => ['#out-yahoo', '#out-internal'].map(id => {
+        const st = p.w.getComputedStyle(p.$(id));
+        return st.color === 'rgb(204, 0, 0)' && ['bold', '700'].includes(st.fontWeight);
+      });
+      check(`${tag} 範囲チェック：${label} → 理由を赤の太字で出し、コピーしていないと書く`,
+        red().every(Boolean) && ['#out-yahoo', '#out-internal'].every(id => p.$(id).textContent.includes('コピーしていません')),
+        p.$('#out-yahoo').textContent.slice(0, 80));
+      p.w.resetAll();
+      check(`${tag} 範囲チェック：${label} → リセットで赤が消える`, red().every(x => !x));
+      p.w.generate();
+      const redAgain = red().every(Boolean); // サイズが空なので、また止まる
+      p.w.selCat(p.$('.cat-btn[data-v="audio"]')); // リセットではカテゴリが残る（シンバルは直径が要る）
+      const again = generateValid(p, store);
+      check(`${tag} 範囲チェック：${label} → 直して生成すれば赤が消える`, redAgain && again && red().every(x => !x),
+        p.$('#out-yahoo').textContent.slice(0, 80));
       p.w.close();
     }
 
