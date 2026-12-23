@@ -16,7 +16,7 @@
 //  10. 使いにくさ：コピー前だけリセットを確認・出音の矛盾の警告・押し直しや種別切替でチェックを残す・
 //      サイズのエラー文・「と見受けられます」・数字キーボード（2026-12-18 追加）
 //  11. 黙って変わる・抜ける：ランク変更で動作が既定に戻らない・「動作：なし」・知らない傷の場所・
-//      バイオリンのサイズなし・個口サイズの空欄（2026-12-24 追加）
+//      バイオリンのサイズなし・個口サイズの空欄・今の体系に無いランク・重量「2.4.5」（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -573,6 +573,36 @@ function generateValid(p, store) {
     }
     msg = paste(memo({ c: 'バイオリン', s: 'バイオリン3/4 ', o: '出音確認済です。' }));
     check(`${tag} ③バイオリン：サイズがあれば今までどおり戻る`, copied === 1 && p.g('yahooHTML').includes('バイオリン3/4'), msg);
+
+    // 今の体系に無いランク（前は既定のランクにしてコピーしていた）
+    const memoR = r => paste(memo({ o: '出音確認済です。' }).replace(/^商品ランク：[^ ]+/, `商品ランク：${r}`));
+    for (const r of ranks ? ['C', 'D', 'Z', ''] : ['S', 'Z', '']) {
+      msg = memoR(r);
+      check(`${tag} ③今の体系に無いランク「${r}」ならコピーを止める`, copied === 0 && !p.g('yahooHTML') && msg.includes(`ランク「${r}」`), msg);
+    }
+    for (const r of rankKeys) {
+      msg = memoR(r);
+      check(`${tag} ③ランク「${r}」は今までどおり戻る`, copied === 1 && p.g('currentRank') === r, msg);
+    }
+    msg = paste(memo({ o: '出音確認済です。' }).replace(/^商品ランク：[^|]+\| /, ''));
+    check(`${tag} ③ランクの行が無い古いメモは、既定のランク＋注意のまま`, copied === 1 && p.g('currentRank') === auto[0] && msg.includes('商品ランク'), msg);
+
+    // 重量
+    const weigh = (v, id = 'weight') => {
+      p.$(`#${id}-chk`).checked = true; p.$(`#${id}-input`).value = v; p.w.generate();
+      return p.g('yahooHTML');
+    };
+    for (const v of ['2.4.5', '2..4', '2-4', '.']) {
+      setCat('guitar');
+      check(`${tag} 重量「${v}」は止める`, !weigh(v) && p.$('#out-yahoo').textContent.includes('重量'), p.$('#out-yahoo').textContent.slice(0, 80));
+    }
+    for (const v of ['2.4', '15', '2.4kg', '約2.4']) {
+      setCat('guitar');
+      check(`${tag} 重量「${v}」は今までどおり通る`, (weigh(v) || '').includes(`約${v.replace(/[^0-9.]/g, '')}kg`), p.$('#out-yahoo').textContent.slice(0, 80));
+    }
+    setCat('audio'); setCarrier(p, '直接引取のみ');
+    ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+    check(`${tag} 直接引取のみの重量「85.5.1」も止め、「150」は通る`, !weigh('85.5.1', 'jitbox-weight') && !!weigh('150', 'jitbox-weight'), p.$('#out-yahoo').textContent.slice(0, 80));
 
     // 複数個口の空欄
     setCat('audio');
