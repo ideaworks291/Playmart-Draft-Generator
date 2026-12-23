@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix1</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix2</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -2434,6 +2434,9 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 `}</CENTER>`;
 }
 
+// 重量が1つの数字として読めるか。parseFloat だけだと「2.4.5」を 2.4 と読んで通し、「約2.4.5kg」と出していた
+function isPlainWeight(v) { return /^(\d+\.?\d*|\.\d+)$/.test(v.replace(/[^0-9.\-]/g, '')); }
+
 function generate() {
   ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input'].forEach(id => {
     const el = document.getElementById(id);
@@ -2557,7 +2560,7 @@ function generate() {
   const weightVal = document.getElementById('weight-input').value.trim();
   if(weightChk && weightVal) {
     const n = parseFloat(weightVal.replace(/[^0-9.\-]/g,''));
-    if(/[,、]/.test(weightVal) || isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
+    if(/[,、]/.test(weightVal) || !isPlainWeight(weightVal) || isNaN(n) || n < WEIGHT_MIN || n > WEIGHT_MAX) {
       document.getElementById('weight-input').style.borderColor = '#c00';
       document.getElementById('weight-input').style.background = '#fff0f0';
       document.getElementById('weight-input').focus();
@@ -2594,7 +2597,7 @@ function generate() {
       if(!document.getElementById(chkId).checked || !v) continue;
       const n = parseFloat(v.replace(/[^0-9.\-]/g,''));
       // JITBOX・直接引取のみは大型品（100kg超もあり得る）なので上限は見ず、数字になっているかだけを見る
-      if(/[,、]/.test(v) || isNaN(n) || n < WEIGHT_MIN) {
+      if(/[,、]/.test(v) || !isPlainWeight(v) || isNaN(n) || n < WEIGHT_MIN) {
         markBad(inputId);
         clearOutputsWithError(`${label}の値「${v}」が不正です。半角数字で入力してください（例：85）。`);
         return;
@@ -3514,6 +3517,14 @@ function parsePastedMemo() {
     resultEl.textContent = `⚠ カテゴリ「${data['カテゴリ']}」が分からないため、解析できませんでした（コピーしていません）。メモのカテゴリ名を確かめるか、②で入力してください。`;
     return false;
   }
+  // 今のランク体系に無いランクも、既定のランクにして進めない（保証の有無や説明が違う出品文になるため）。
+  // 体系をまたぐとA/B/Cの意味が変わる。ランクの行が無い古いメモは今までどおり既定＋警告
+  const memoRank = data['商品ランク'];
+  if(memoRank !== undefined && (!Object.hasOwn(RANK_INFO, memoRank) || (RANK_SCHEME === 'new' && memoRank === 'C'))) { // 新体系のCは表示専用で入力に使えない
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ ランク「${memoRank}」は現在のランク体系にないため、解析できませんでした（コピーしていません）。メモのランクを今のランクに直すか、②で入力してください。`;
+    return false;
+  }
   const cat = CAT_REVERSE[data['カテゴリ']] || 'guitar';
   document.querySelectorAll('#cat-group .cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===cat));
   currentCat = cat;
@@ -3545,11 +3556,8 @@ function parsePastedMemo() {
   if(isShamisenCat) buildShamisenSpecs(); // スペック欄を種別に合わせる（外装の行からスペック文を戻すため）
   buildAccCatChks(); // カテゴリ別の付属品チェック欄の表示状態を同期
 
-  // ランク復元（今のランク体系にない文字は既定ランクに戻して警告。体系をまたぐとA/B/Cの意味が変わるため）
-  let rank = (data['商品ランク']||DEFAULT_RANK).trim();
-  const rankNotInScheme = !RANK_INFO[rank] || (RANK_SCHEME === 'new' && rank === 'C'); // 新体系のCは表示専用で入力に使えない
-  let rankWarn = '';
-  if(rankNotInScheme) { rankWarn = `ランク「${rank}」は現在のランク体系にないため、既定（${DEFAULT_RANK}）にしました`; rank = DEFAULT_RANK; }
+  // ランク復元（今の体系に無いランクは上で止めてある）
+  const rank = memoRank || DEFAULT_RANK;
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.toggle('active', b.dataset.v===rank));
   currentRank = rank;
   updateRankNotes(rank); // 体系に無いランクなら何もしない（以前の if(RANK_INFO[rank]) と同じ）
@@ -3957,7 +3965,6 @@ function parsePastedMemo() {
   // 結果表示
   const warnings = [...sizeParseWarnings];
   if(condWarn) warnings.unshift(condWarn);
-  if(rankWarn) warnings.unshift(rankWarn);
   if(!sizeMatched) warnings.push('サイズの復元に失敗しました');
   if(missingKeys.length) warnings.push(`メモに「${missingKeys.join('・')}」の行がありません`);
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
