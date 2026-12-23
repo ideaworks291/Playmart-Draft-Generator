@@ -22,6 +22,7 @@
 //  13. 2回目の点検で見つけた6件：コピーボタンの文字・JITBOX 2台の重量・切り替えで外れた項目・
 //      メモ2件の貼付・矛盾する動作の残り・リセット後の橙の注意（2026-12-24 追加）
 //  14. 寸法・サイズの小数点（「50.5」が505になる）・小さい直径のインチ（2026-12-24 追加）
+//  15. 自由記入の「おります」の言い換え：「なおります」「とおります」を変えない（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -911,6 +912,30 @@ function generateValid(p, store) {
       paste(m.replace('4インチ', '6インチ'));
       check(`${tag} ${cat} 前の版の「6インチ／10cm」のメモも③で4インチになる`, !!copied && copied.includes('4インチ／10cm') && !copied.includes('6インチ'), p.$('#parse-result').textContent);
     }
+    p.w.close();
+  }
+
+  // ===== 15. 「おります」の言い換え（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 言い換え`;
+    const keep = ['叩くとなおります', '音はとおります', '接点を磨けばなおりますが、再発します', '中央でおれまがりがあります', 'ネックがそりかえってなおります', '電源を入れるとランプがともります', '木がかおります', '画面がこおります', '折りたたみ部からおります'];
+    const change = [
+      ['動作しております', '動作しています'], ['白くなっております', '白くなっています'], ['跡が残っております', '跡が残っています'], ['傷んでおります', '傷んでいます'],
+      ['音は出てはおりますが小さいです', '音は出てはいますが小さいです'], ['音も出てもおります', '音も出てもいます'], ['直さずにおります', '直さずにいます'],
+      ['欠品しております。叩くとなおります。', '欠品しています。叩くとなおります。'], ['傷がございます', '傷があります'], ['中古品でございます', '中古品です'],
+    ];
+    const bad = [...keep.map(t => [t, t]), ...change].filter(([a, b]) => p.w.normalizeFreeText(a) !== b || p.w.normalizeFreeText(b) !== b);
+    check(`${tag} 「〜ております」だけを直し、ほかの言葉は変えない`, !bad.length, bad.map(([a]) => `${a}→${p.w.normalizeFreeText(a)}`).join(' / '));
+    // 外観・動作の自由記入を、出品文と③まで通す
+    let copied = null;
+    p.d.execCommand = () => { copied = p.d.activeElement.value; return true; };
+    selCat(p, 'audio'); setCarrier(p, p.g('STORE').defaultCarrier); setSize(p);
+    p.$('.app-free-input').value = '光はとおります'; p.$('.op-free-input').value = '叩くとなおります。跡が残っております';
+    p.w.generate();
+    const y = p.g('yahooHTML') || '';
+    check(`${tag} 出品文に「光はとおります」「叩くとなおります」がそのまま出る`, y.includes('光はとおります') && y.includes('叩くとなおります') && y.includes('跡が残っています'), y.slice(0, 200));
+    copied = null; p.$('#paste-input').value = p.g('internalTextCompact'); p.w.parseAndCopy();
+    check(`${tag} ③でも同じ出品文になる`, !!copied && copied === y, p.$('#parse-result').textContent);
     p.w.close();
   }
 

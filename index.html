@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix7</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix8</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -2302,9 +2302,9 @@ function normalizeFreeText(text) {
     // 丁寧語（謙譲語）→常用のですます調
     [/がございます/g, 'があります'], // 存在表現の「ございます」（例：傷がございます）
     [/でございます/g, 'です'], // 断定表現の「ございます」（例：中古品でございます）
-    [/しております/g, 'しています'],
-    [/なっております/g, 'なっています'],
-    [/おります/g, 'います'], // 上記より広い「おります」を最後に処理（例：残っております→残っています）
+    // 「〜ております」「〜でおります」「〜ずにおります」だけを直す（例：残っております→残っています）。
+    // 前は「おります」を全部直していたので「なおります」が「ないます」、「とおります」が「といます」になっていた
+    [/([てで][はも]?|ずに)おります/g, '$1います'],
     // 自社記録メモの区切り文字（項目の区切り「|」、自由記入どうしの区切り「／」）を本文に残さない。
     // 残すと③メモ貼付で「A|B端子」が「A」で切れたり、「A／B」が2行に割れたりする（改善案21番）
     [/\|/g, '｜'],
