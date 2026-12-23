@@ -3803,6 +3803,8 @@ function parsePastedMemo() {
   }
 
   // サイズ復元
+  // 重量のチェックはギターだけ最初からON。メモに重量が無いだけで「値が空」の注意を出さないよう、外してから戻す
+  document.getElementById('weight-chk').checked = false; toggleWeight();
   let sizeRaw = (data['サイズ']||'').trim();
   let sizeMatched = false;
   const sizeParseWarnings = []; // 自店舗非対応の配送方法など、復元時に補正した内容の警告メッセージ

@@ -738,6 +738,9 @@ function generateValid(p, store) {
     };
     empty('audio', 'weight-chk', '重量'); empty('audio', 'normal-dims-chk', '三辺サイズ'); empty('drum', 'drum-diameter-chk', '直径');
     empty('audio', 'jitbox-weight-chk', '重量', '直接引取のみ');
+    start('guitar'); p.$('#weight-chk').checked = true; p.$('#weight-input').value = ''; gen();
+    p.$('#paste-input').value = p.g('internalTextCompact'); p.w.parseAndCopy();
+    check(`${tag} ③重量の無いギターのメモでは、空欄の注意を出さない`, !!p.g('yahooHTML') && !p.$('#parse-result').textContent.includes('値が空'), p.$('#parse-result').textContent);
     start('audio'); p.$('#weight-chk').checked = true; setCarrier(p, '直接引取のみ');
     check(`${tag} 隠れた重量欄の空欄では注意しない`, !!gen() && !warn().includes('値が空'), warn());
     p.w.close();
