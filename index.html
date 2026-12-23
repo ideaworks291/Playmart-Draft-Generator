@@ -61,6 +61,7 @@ select{padding:7px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;f
 select:focus{outline:none;border-color:#951327}
 .hidden{display:none}
 .output-area{background:#f9f9f7;border:1px solid #ddd;border-radius:6px;padding:12px;font-size:11px;font-family:monospace;white-space:pre-wrap;word-break:break-all;max-height:240px;overflow-y:auto;color:#444;line-height:1.6}
+.output-area.output-error{color:#c00;font-weight:bold;font-size:13px;font-family:inherit;background:#fff5f5;border-color:#c00}
 .action-row{display:flex;gap:8px;margin-top:8px}
 .copy-btn{flex:1;padding:9px;border:none;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .2s}
 .btn-yahoo{background:#951327;color:#fff}
@@ -135,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix2</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix3</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -1447,6 +1448,7 @@ function onViolinTypeChange() {
 let yahooHTML = '', internalText = '';
 let internalTextCompact = '', internalTextLegacy = '';
 let lastGenWarnings = []; // 生成はできたが確かめてほしいこと（出力欄の上と③の結果に出す）
+let lastGenError = '';    // 生成を止めた理由（③では貼付欄の下に出す）
 let internalFormat = 'compact';
 
 function setInternalFormat(fmt) {
@@ -2861,6 +2863,7 @@ function generate() {
 
   document.getElementById('out-internal').textContent = internalText;
   document.getElementById('out-yahoo').textContent = yahooHTML;
+  setOutputError('');
 
   // ===== 確定商品リスト追加用スナップショット =====
   // 「商品リストに追加」ボタンから参照する。generate()を呼ぶたびに最新の内容で上書きされる。
@@ -2887,11 +2890,20 @@ function clearOutputsWithError(msg) {
   internalTextCompact = '';
   internalTextLegacy = '';
   lastGeneratedItem = null; // ここをクリアしないと、エラー時にリスト追加ボタンで古いスナップショットが混入してしまう
-  document.getElementById('out-yahoo').textContent = `⚠ ${msg}`;
-  document.getElementById('out-internal').textContent = `⚠ ${msg}`;
+  // 前の商品の文がクリップボードに残っていることがあるので、コピーしていないことも書く
+  const errText = `⚠ コピーしていません（クリップボードは前のままです）：${msg}`;
+  document.getElementById('out-yahoo').textContent = errText;
+  document.getElementById('out-internal').textContent = errText;
+  setOutputError(msg);
   lastGenWarnings = [];
   const genWarnEl = document.getElementById('gen-warning');
   if(genWarnEl) { genWarnEl.textContent = ''; genWarnEl.classList.add('hidden'); }
+}
+
+// 止めた理由は赤の太字で出す（出力欄はふだん小さい灰色の文字で、止まったことに気づきにくい）
+function setOutputError(msg) {
+  lastGenError = msg;
+  ['out-yahoo', 'out-internal'].forEach(id => document.getElementById(id).classList.toggle('output-error', !!msg));
 }
 
 function copyToClipboard(text, btnId) {
@@ -3313,6 +3325,7 @@ function resetAll() {
 
   document.getElementById('out-internal').textContent = '← 下の「生成」ボタンを押してください';
   document.getElementById('out-yahoo').textContent = '← 下の「生成」ボタンを押してください';
+  setOutputError('');
   yahooHTML = '';
   internalText = '';
   internalTextCompact = '';
@@ -3989,9 +4002,8 @@ function parseAndCopy() {
   if(!yahooHTML) {
     // ③では出力欄が見えないので、生成が止まった理由を貼付欄の下に出す
     const resultEl = document.getElementById('parse-result');
-    const reason = document.getElementById('out-yahoo').textContent.replace(/^⚠\s*/, '');
     resultEl.style.color = '#c00';
-    resultEl.textContent = `⚠ 生成できなかったため、コピーしていません（クリップボードは前のままです）：${reason || '入力内容を確認してください。'}`;
+    resultEl.textContent = `⚠ 生成できなかったため、コピーしていません（クリップボードは前のままです）：${lastGenError || '入力内容を確認してください。'}`;
     return;
   }
   const resultEl = document.getElementById('parse-result');
