@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix6</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix7</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -400,7 +400,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   <div id="size-normal-area" class="sub-section">
     <div>
       <span class="lbl">サイズ</span>
-      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''">
+      <input type="text" id="size-input" placeholder="例：140" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value);this.style.borderColor='';this.style.background=''">
     </div>
     <div style="margin-top:10px">
       <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px">
@@ -410,15 +410,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">H</span>
-            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-h" placeholder="例：60" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">W</span>
-            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-w" placeholder="例：40" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
           <div style="display:flex;align-items:center;gap:4px">
             <span style="font-size:13px;font-weight:500;color:#555">D</span>
-            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+            <input type="text" id="normal-dim-d" placeholder="例：35" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
           </div>
         </div>
       </div>
@@ -449,15 +449,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">H</span>
-        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">W</span>
-        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         <span style="font-size:13px;font-weight:500;color:#555">D</span>
-        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+        <input type="text" id="jitbox-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
       </div>
     </div>
     <div style="margin-top:10px">
@@ -469,15 +469,15 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">H</span>
-          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-h" placeholder="例：1080" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">W</span>
-          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-w" placeholder="例：510" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
         <div style="display:flex;align-items:center;gap:4px">
           <span style="font-size:13px;font-weight:500;color:#555">D</span>
-          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=toHalfNum(this.value).replace(/[^0-9]/g,'')" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
+          <input type="text" id="jitbox2-d" placeholder="例：470" autocomplete="off" inputmode="numeric" oninput="this.value=digitsAndMarks(this.value)" style="width:80px;padding:7px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit">
         </div>
       </div>
       <div style="margin-top:10px">
@@ -1660,9 +1660,9 @@ const CARRIER_SIZES = {
   'ヤマト運輸': ['60','80','100','120','140','160','200'], // 160の次が200（180は存在しない）
 };
 const WEIGHT_MIN = 0.1, WEIGHT_MAX = 100; // 重量（kg）
-const DIAMETER_MIN = 10, DIAMETER_MAX = 70; // シンバル・ドラムの直径（cm）。標準インチ表（6〜26インチ＝約15〜66cm）に余裕を持たせた範囲
+const DIAMETER_MIN = 10, DIAMETER_MAX = 70; // シンバル・ドラムの直径（cm）。標準インチ表（4〜26インチ＝約10〜66cm）に余裕を持たせた範囲
 
-const STANDARD_CYMBAL_INCHES = [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26];
+const STANDARD_CYMBAL_INCHES = [4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26];
 
 function nearestCymbalInch(cm) {
   const rawInch = cm / 2.54;
@@ -1687,7 +1687,7 @@ function updateCymbalDiameterPreview() {
   preview.textContent = `→ ${inch}インチ／${num}cm`;
 }
 
-const STANDARD_DRUM_INCHES = [6,8,10,12,13,14,15,16,18,20,22,24,26];
+const STANDARD_DRUM_INCHES = [4,5,6,8,10,12,13,14,15,16,18,20,22,24,26];
 
 function nearestDrumInch(cm) {
   const rawInch = cm / 2.54;
@@ -2050,7 +2050,7 @@ function rebuildSizeInputElement(carrier) {
     el.placeholder = '例：140';
     el.autocomplete = 'off';
     el.inputMode = 'numeric';
-    el.setAttribute('oninput', "this.value=toHalfNum(this.value).replace(/[^0-9]/g,'');this.style.borderColor='';this.style.background=''");
+    el.setAttribute('oninput', "this.value=digitsAndMarks(this.value);this.style.borderColor='';this.style.background=''");
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
   }
   old.replaceWith(el);
@@ -2144,7 +2144,7 @@ function rebuildMultiSizeInput(row, carrier, prevValue) {
     el.style.cssText = 'width:80px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit';
     el.value = /^\d+$/.test(prevValue) ? prevValue : '';
     // 単一サイズ欄（西濃運輸）と同じく数字だけにする。前は「abc」や全角もそのまま出品文に出た（改善案17番）
-    el.addEventListener('input', () => { el.value = toHalfNum(el.value).replace(/[^0-9]/g, ''); updateMultiPreview(); });
+    el.addEventListener('input', () => { el.value = digitsAndMarks(el.value); updateMultiPreview(); });
   }
   wrap.innerHTML = '';
   wrap.appendChild(el);
@@ -2285,6 +2285,10 @@ function updateShippingSummary() {
 function toHalfNum(s) {
   return String(s == null ? '' : s).replace(/[０-９．，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
 }
+
+// 寸法・サイズの欄に残す文字。小数点とカンマは残して、生成のときに止める。
+// 前は捨てていたので「50.5」が「505」になり、10倍の寸法で出品文に出ていた
+function digitsAndMarks(s) { return toHalfNum(s).replace(/[^0-9.,、。]/g, ''); }
 
 function normalizeFreeText(text) {
   if (!text) return text;
@@ -2577,6 +2581,14 @@ function generate() {
       return;
     }
   }
+  if(multiChkEarly && carrier !== 'JITBOX' && carrier !== '直接引取のみ') {
+    const bad = multiInputs.find(i => !/^\d+$/.test(i.value.trim()));
+    if(bad) {
+      bad.style.borderColor = '#c00'; bad.style.background = '#fff0f0'; bad.focus();
+      clearOutputsWithError(`複数個口の「${bad.closest('.multi-size-row').querySelector('.multi-row-label').textContent}」のサイズ「${bad.value.trim()}」が不正です。小数点なしの数字を入力してください（例：140）。`);
+      return;
+    }
+  }
   if((carrier === 'ゆうパック' || carrier === '佐川急便' || carrier === 'ヤマト運輸' || carrier === '西濃運輸') && !sizeVal && !(multiChkEarly && multiValEarly)) {
     document.getElementById('size-input').style.borderColor = '#c00';
     document.getElementById('size-input').style.background = '#fff0f0';
@@ -2591,11 +2603,11 @@ function generate() {
   // サイズの範囲チェック（明らかな入力ミスの検出）。単一サイズ指定時のみ対象（複数個口は対象外）。
   if((carrier === 'ゆうパック' || carrier === '佐川急便' || carrier === 'ヤマト運輸' || carrier === '西濃運輸') && sizeVal && !(multiChkEarly && multiValEarly)) {
     const sizeNum = parseFloat(sizeVal);
-    if(isNaN(sizeNum) || sizeNum < SIZE_MIN || sizeNum > SIZE_MAX) {
+    if(!/^\d+(サイズ)?$/.test(sizeVal) || sizeNum < SIZE_MIN || sizeNum > SIZE_MAX) {
       document.getElementById('size-input').style.borderColor = '#c00';
       document.getElementById('size-input').style.background = '#fff0f0';
       document.getElementById('size-input').focus();
-      clearOutputsWithError(`サイズの値「${sizeVal}」が不正です。${SIZE_MIN}〜${SIZE_MAX}の範囲で数値を入力してください。`);
+      clearOutputsWithError(`サイズの値「${sizeVal}」が不正です。${SIZE_MIN}〜${SIZE_MAX}の範囲で、小数点なしの数字を入力してください。`);
       return;
     }
   }
@@ -2636,6 +2648,12 @@ function generate() {
     if(cat === 'drum' && drumDiameterChk && !drumDiameterVal) emptyChecked.push('直径');
     if(emptyChecked.length) lastGenWarnings.push(`「${emptyChecked.join('」「')}」は、チェックが入っていますが値が空のため、出品文に出ていません`);
     for(const [label, ids] of dimSets) {
+      const bad = ids.find(id => val(id) && !/^\d+$/.test(val(id)));
+      if(bad) {
+        markBad(bad);
+        clearOutputsWithError(`${label}の値「${val(bad)}」が不正です。mmの数字だけを、小数点なしで入力してください（50.5cmなら 505）。`);
+        return;
+      }
       const filled = ids.filter(id => val(id));
       if(filled.length && filled.length < 3) {
         markBad(ids.find(id => !val(id)));
@@ -3928,13 +3946,13 @@ function parsePastedMemo() {
       toggleJitboxDouble();
 
       if(isDouble) {
-        const part1 = sizeRaw.match(/①H約?(\d+)(?:mm)?×W約?(\d+)(?:mm)?×D約?(\d+)(?:mm)?/);
+        const part1 = sizeRaw.match(/①H約?(\d[\d.,]*)(?:mm)?×W約?(\d[\d.,]*)(?:mm)?×D約?(\d[\d.,]*)(?:mm)?/);
         if(part1) {
           document.getElementById('jitbox-h').value = part1[1];
           document.getElementById('jitbox-w').value = part1[2];
           document.getElementById('jitbox-d').value = part1[3];
         }
-        const part2 = sizeRaw.match(/②H約?(\d+)(?:mm)?×W約?(\d+)(?:mm)?×D約?(\d+)(?:mm)?/);
+        const part2 = sizeRaw.match(/②H約?(\d[\d.,]*)(?:mm)?×W約?(\d[\d.,]*)(?:mm)?×D約?(\d[\d.,]*)(?:mm)?/);
         if(part2) {
           document.getElementById('jitbox2-h').value = part2[1];
           document.getElementById('jitbox2-w').value = part2[2];
@@ -3959,7 +3977,7 @@ function parsePastedMemo() {
           document.getElementById('jitbox2-weight-input').value = w2M[1];
         }
       } else {
-        const hwd = sizeRaw.match(/H約?(\d+)(?:mm)?×W約?(\d+)(?:mm)?×D約?(\d+)(?:mm)?/);
+        const hwd = sizeRaw.match(/H約?(\d[\d.,]*)(?:mm)?×W約?(\d[\d.,]*)(?:mm)?×D約?(\d[\d.,]*)(?:mm)?/);
         if(hwd) {
           document.getElementById('jitbox-h').value = hwd[1];
           document.getElementById('jitbox-w').value = hwd[2];
@@ -3977,7 +3995,7 @@ function parsePastedMemo() {
       document.querySelector('input[name=carrier][value="直接引取のみ"]').checked = true;
       onCarrierChange(); updateCarrierColor();
       // 幸浦の書式のメモは「直接引取のみ H約…×W約…×D約… 約Xkg」と三辺・重量を持つ
-      const hwd = sizeRaw.match(/H約?(\d+)(?:mm)?×W約?(\d+)(?:mm)?×D約?(\d+)(?:mm)?/);
+      const hwd = sizeRaw.match(/H約?(\d[\d.,]*)(?:mm)?×W約?(\d[\d.,]*)(?:mm)?×D約?(\d[\d.,]*)(?:mm)?/);
       if(hwd) {
         document.getElementById('jitbox-h').value = hwd[1];
         document.getElementById('jitbox-w').value = hwd[2];
@@ -4037,7 +4055,7 @@ function parsePastedMemo() {
           });
           updateMultiPreview();
           // 複数個口でも三辺サイズはメモの末尾に付く。前は戻していなかった（改善案19番）
-          const multiDimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
+          const multiDimsM = sizeRest.match(/\s*H約?(\d[\d.,]*|\?)(?:mm)?×W約?(\d[\d.,]*|\?)(?:mm)?×D約?(\d[\d.,]*|\?)(?:mm)?/);
           if(multiDimsM) {
             document.getElementById('normal-dims-chk').checked = true;
             toggleNormalDims();
@@ -4046,7 +4064,7 @@ function parsePastedMemo() {
             if(multiDimsM[3] !== '?') document.getElementById('normal-dim-d').value = multiDimsM[3];
           }
         } else {
-          const dimsM = sizeRest.match(/\s*H約?(\d+|\?)(?:mm)?×W約?(\d+|\?)(?:mm)?×D約?(\d+|\?)(?:mm)?/);
+          const dimsM = sizeRest.match(/\s*H約?(\d[\d.,]*|\?)(?:mm)?×W約?(\d[\d.,]*|\?)(?:mm)?×D約?(\d[\d.,]*|\?)(?:mm)?/);
           let sizePart = sizeRest;
           if(dimsM) {
             document.getElementById('normal-dims-chk').checked = true;
