@@ -19,6 +19,8 @@
 //      バイオリンのサイズなし・個口サイズの空欄・今の体系に無いランク・重量「2.4.5」（2026-12-24 追加）
 //  12. 点検で見つけた5件：基本と追加の「出音しませんでした。」の取り違え・直径のインチ・重量の単位・
 //      矛盾する動作・チェックだけの空欄（2026-12-24 追加）
+//  13. 2回目の点検で見つけた6件：コピーボタンの文字・JITBOX 2台の重量・切り替えで外れた項目・
+//      メモ2件の貼付・矛盾する動作の残り・リセット後の橙の注意（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -743,6 +745,109 @@ function generateValid(p, store) {
     check(`${tag} ③重量の無いギターのメモでは、空欄の注意を出さない`, !!p.g('yahooHTML') && !p.$('#parse-result').textContent.includes('値が空'), p.$('#parse-result').textContent);
     start('audio'); p.$('#weight-chk').checked = true; setCarrier(p, '直接引取のみ');
     check(`${tag} 隠れた重量欄の空欄では注意しない`, !!gen() && !warn().includes('値が空'), warn());
+    p.w.close();
+  }
+
+  // ===== 13. 2回目の点検で見つけた6件（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 点検2`;
+    let copied = null, timers = [];
+    p.d.execCommand = () => { copied = p.d.activeElement.value; return true; };
+    // 待たずに確かめられるように、タイマーを手で進める
+    p.w.setTimeout = f => { timers.push(f); return timers.length; };
+    p.w.clearTimeout = id => { if (id) timers[id - 1] = null; };
+    const fire = () => { const t = timers; timers = []; t.forEach(f => f && f()); };
+    const start = (cat, rank) => {
+      p.w.resetAll(); selCat(p, cat); if (rank) selRank(p, rank);
+      setCarrier(p, p.g('STORE').defaultCarrier); setSize(p);
+      if (cat === 'cymbal') p.$('#cymbal-diameter-input').value = '40';
+      p.$('#op-toggle').checked = false; p.w.toggleOpSection();
+    };
+    const gen = () => { p.w.generate(); return p.g('yahooHTML'); };
+    const warn = () => p.$('#gen-warning').textContent;
+    const paste = m => { copied = null; p.$('#paste-input').value = m; p.w.parseAndCopy(); return p.$('#parse-result').textContent; };
+
+    // コピーボタンの文字
+    for (const [id, copy] of [['btn-yahoo', 'copyYahoo'], ['btn-internal', 'copyInternal']]) {
+      start('audio'); const b = p.$('#' + id), label = b.textContent;
+      p.w[copy](); const done = b.textContent; p.w[copy](); fire();
+      check(`${tag} ${id} 続けて2回押しても元の文字に戻る`, done === 'コピーしました！' && b.textContent === label && !b.classList.contains('btn-ok'), b.textContent);
+      p.w[copy](); p.$('#size-input').value = ''; p.w[copy]();
+      check(`${tag} ${id} 止まったら「コピーしました！」を残さない`, b.textContent === label && !p.g('yahooHTML'), b.textContent);
+      fire();
+    }
+    start('audio'); gen(); const one = p.g('internalTextCompact'), pl = p.$('#btn-parse-copy').textContent;
+    paste(one); paste(one); fire();
+    check(`${tag} ③のボタンも元の文字に戻る`, p.$('#btn-parse-copy').textContent === pl, p.$('#btn-parse-copy').textContent);
+    paste(one); paste('ただの文');
+    check(`${tag} ③で止まったら「コピーしました！」を残さない`, p.$('#btn-parse-copy').textContent === pl, p.$('#btn-parse-copy').textContent);
+
+    // JITBOX 2台：寸法と重量のどの組み合わせでも③で同じ出品文になる
+    if (p.g('STORE').carriers.includes('JITBOX')) {
+      const bad = [];
+      for (let bits = 0; bits < 16; bits++) {
+        start('audio'); setCarrier(p, 'JITBOX'); p.$('#jitbox-double-chk').checked = true; p.w.toggleJitboxDouble();
+        [['', 1, 4, '10'], ['2', 2, 8, '20']].forEach(([n, dim, wt, kg]) => {
+          if (bits & dim) ['h', 'w', 'd'].forEach(k => { p.$(`#jitbox${n}-${k}`).value = '500'; });
+          if (bits & wt) { p.$(`#jitbox${n}-weight-chk`).checked = true; p.$(`#jitbox${n}-weight-input`).value = kg; }
+        });
+        const a = gen(), memos = [p.g('internalTextCompact'), p.g('internalTextLegacy')];
+        for (const m of memos) { paste(m); if (!a || copied !== a) bad.push(m.match(/サイズ：[^|\n]*/)[0]); }
+        if ((bits & 14) === 12) { paste(memos[0].replace(' ② 約20kg', ' 約20kg')); if (copied !== a) bad.push('前の版の書式 ' + bits); }
+      }
+      check(`${tag} JITBOX 2台の寸法と重量が③でも同じになる`, !bad.length, bad.join(' / '));
+    }
+
+    // 切り替えで外れた項目
+    const app = v => p.$$('.ach').find(c => c.value === v);
+    const main = p.$$('#rank-main .btn').map(b => b.dataset.v).find(r => !['G', 'J'].includes(r));
+    start('cymbal', 'G');
+    app('割れ').closest('.loc-row').querySelector('.loc-btn[data-loc="エッジ"]').click();
+    check(`${tag} 切り替える前は注意なし`, !!gen() && !warn().includes('割れ') && p.hidden('chk-lost-note'), warn());
+    selRank(p, main);
+    check(`${tag} シンバルをG→${main}にして「割れ」が外れたら知らせる`, !p.hidden('chk-lost-note') && !!gen() && warn().includes('「割れ」'), warn());
+    selRank(p, 'J');
+    check(`${tag} Jに戻すと「割れ」が場所ごと戻り、注意が消える`, gen().includes('エッジに割れがあります') && !warn().includes('割れ') && p.hidden('chk-lost-note'), warn());
+    selRank(p, main); p.w.resetAll();
+    check(`${tag} リセットで外れた項目の注意も消える`, p.hidden('chk-lost-note'));
+    const gtype = v => { p.$(`input[name="guitar-type"][value="${v}"]`).checked = true; p.w.onGuitarTypeChange(); };
+    start('guitar'); app('ジャックに緩みがあります。').checked = true;
+    app('擦りキズ').closest('.loc-row').querySelector('.loc-btn[data-loc="コントロール部"]').click();
+    p.$$('.och').find(c => c.value === '各種ノブにガリがあります。').checked = true;
+    gtype('acoustic'); gen();
+    check(`${tag} エレキ→アコギで外れた外観・場所・動作を知らせる`, ['ジャックに緩み', '擦りキズ（コントロール部）', '各種ノブにガリ'].every(t => warn().includes(t)), warn());
+    gtype('electric'); const back = gen();
+    check(`${tag} エレキに戻すと全部戻る`, back.includes('ジャックに緩み') && back.includes('コントロール部に擦りキズ') && back.includes('各種ノブにガリ') && !warn().includes('外れて'), warn());
+    gtype('acoustic'); app('擦りキズ').checked = false; gtype('electric');
+    check(`${tag} 人が外した項目は戻さない`, !app('擦りキズ').checked && !gen().includes('擦りキズ'));
+    gtype('acoustic'); selCat(p, 'audio');
+    check(`${tag} カテゴリを変えると注意が消える`, p.hidden('chk-lost-note') && !!gen() && !warn().includes('外れて'), warn());
+
+    // メモを2件貼る
+    for (const [name, m] of [['2件', one + '\n\n' + one.replace('オーディオ', 'スピーカー')], ['1件＋途中で切れた1件', one + '\n' + one.split('\n')[0]]]) {
+      const msg = paste(m);
+      check(`${tag} ③にメモを${name}貼ったら止める`, copied === null && msg.includes('2件以上') && p.$('#paste-input').value === m, msg);
+    }
+    check(`${tag} 1件なら今までどおりコピーする`, (paste(one), !!copied));
+
+    // 矛盾する動作の残り
+    const both = (cat, rank, sel, a, b) => {
+      start(cat, rank); p.$$(sel).forEach(c => { c.checked = c.value.startsWith(a); }); const quiet = !!gen() && !warn().includes('両方');
+      p.$$(sel).forEach(c => { if (c.value.startsWith(b)) c.checked = true; });
+      check(`${tag} ${cat} 「${a}」と「${b}」の両方なら注意を出す`, quiet && !!gen() && warn().includes(a) && warn().includes(b), warn());
+    };
+    both('audio', 'G', '.op-base-chk', '通電確認済', '通電しませんでした');
+    both('audio', 'J', '.op-base-chk', '出音確認済', '通電しませんでした');
+    both('keyboard', null, '.op-base-chk', '通電確認済', '通電しません');
+    both('camera', 'G', '.op-base-chk', 'シャッター動作確認済', 'シャッターが切れません');
+    both('audio', null, '.och', 'SACD動作確認済', 'SACDは動作未確認');
+    both('audio', null, '.och', 'SACD動作確認済', 'SACDは再生できません');
+    start('audio', 'G'); p.$$('.op-base-chk').forEach(c => { c.checked = /^(通電確認済|出音しません)/.test(c.value); });
+    check(`${tag} 通電確認済と出音しませんでしたは矛盾ではない`, !!gen() && !warn(), warn());
+
+    // リセット後の橙の注意
+    start('wind'); gen(); const had = !!warn(); p.w.resetAll();
+    check(`${tag} リセットで前の商品の橙の注意が消える`, had && !warn() && p.hidden('gen-warning'), warn());
     p.w.close();
   }
 

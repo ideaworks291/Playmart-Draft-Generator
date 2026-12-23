@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix5</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix6</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -273,6 +273,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   <div class="sub-section">
     <div class="sub-title">追加状態（複数選択可 → まとめて1行出力）</div>
     <div class="chk-group" id="app-chks"></div>
+    <div id="chk-lost-note" class="hidden" style="font-size:12px;color:#c00;margin-top:6px"></div>
   </div>
   <div style="margin-top:8px">
     <div id="app-free-list">
@@ -1467,10 +1468,28 @@ function onGuitarTypeChange() {
 }
 
 // 選択肢を作り直す前後で、同じ名前の項目のチェック（外装の場所も）を引き継ぐ。種別の切替で使う
+// 切替先の選択肢に無くて外れた項目。前は黙って消えていた（シンバルをGで「割れ」にしてからCへ変える など）。
+// 覚えておいて注意を出し、元のランク・種別に戻したら付け直す。カテゴリ変更とリセットで空になる（buildChks）
+let chkLost = { app: [], op: [] };
+function chkLostLabels() {
+  return [...chkLost.app.map(({ v, locs, whole }) => whole ? v : `${v}（${locs.join('、')}）`), ...chkLost.op];
+}
+function setChkLost(lost) {
+  chkLost = lost;
+  const labels = chkLostLabels(), note = document.getElementById('chk-lost-note');
+  note.textContent = labels.length ? `⚠ 切り替えた先に無いため「${labels.join('」「')}」が外れました。必要なら自由記入に書いてください。` : '';
+  note.classList.toggle('hidden', !labels.length);
+}
 function captureChkState() {
+  const app = [...document.querySelectorAll('.ach:checked')].map(c => ({ v: c.value, locs: [...(c.closest('.loc-row')?.querySelectorAll('.loc-btn.active') || [])].map(b => b.dataset.loc) }));
+  chkLost.app.forEach(({ v, locs, whole }) => {
+    const now = app.find(a => a.v === v);
+    if(now) { if(!now.locs.includes('全体的に')) now.locs.push(...locs.filter(l => !now.locs.includes(l))); }
+    else if(whole) app.push({ v, locs: [...locs] }); // 場所だけ外れた項目は、その後に人が外したなら戻さない
+  });
   return {
-    app: [...document.querySelectorAll('.ach:checked')].map(c => ({ v: c.value, locs: [...(c.closest('.loc-row')?.querySelectorAll('.loc-btn.active') || [])].map(b => b.dataset.loc) })),
-    op: [...document.querySelectorAll('.och:checked')].map(c => c.value),
+    app,
+    op: [...new Set([...document.querySelectorAll('.och:checked')].map(c => c.value).concat(chkLost.op))],
     base: checkedOpBase(),
     // 触っていなければ引き継がず、新しいランクの既定にする（今までどおり）
     baseTouched: opBaseTouched || checkedOpBase().join('\n') !== opBaseDefault.join('\n'),
@@ -1478,14 +1497,17 @@ function captureChkState() {
   };
 }
 function restoreChkState(st) {
+  const lost = { app: [], op: [] };
   st.app.forEach(({ v, locs }) => {
     const c = [...document.querySelectorAll('.ach')].find(x => x.value === v);
-    if(!c) return;
+    if(!c) { lost.app.push({ v, locs, whole: true }); return; }
     c.checked = true;
     const row = c.closest('.loc-row');
-    if(row) locs.forEach(l => { const b = row.querySelector(`.loc-btn[data-loc="${escAttr(l)}"]`); if(b) b.classList.add('active'); });
+    const lostLocs = locs.filter(l => { const b = row?.querySelector(`.loc-btn[data-loc="${escAttr(l)}"]`); if(b) b.classList.add('active'); return !b; });
+    if(lostLocs.length) lost.app.push({ v, locs: lostLocs, whole: false });
   });
-  st.op.forEach(v => { const c = [...document.querySelectorAll('.och')].find(x => x.value === v); if(c) c.checked = true; });
+  st.op.forEach(v => { const c = [...document.querySelectorAll('.och')].find(x => x.value === v); if(c) c.checked = true; else lost.op.push(v); });
+  setChkLost(lost);
   if(st.baseTouched) restoreOpBase(st);
 }
 
@@ -1830,6 +1852,7 @@ function buildChks() {
     }
     return `<label><input type="checkbox" class="ach" value="${t}"> ${t}</label>`;
   }).join('');
+  setChkLost({ app: [], op: [] });
   buildOpBase();
   buildOpChks();
 }
@@ -2458,6 +2481,7 @@ function clearAllFieldErrors() { document.querySelectorAll('input, select').forE
 
 function generate() {
   clearAllFieldErrors();
+  resetCopyBtns(); // 止まったときに、前の「コピーしました！」が残らないように
   ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input','drum-diameter-input'].forEach(id => {
     const el = document.getElementById(id);
     if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
@@ -2721,6 +2745,14 @@ function generate() {
     if(soundOk && soundNg) lastGenWarnings.push('「出音確認済」と、部位の無い「出音しませんでした」が両方付いています。どちらか一方にするか、出音しない部位を入れてください');
   }
   if(opBase.some(o => /^(出音|音出し|シャッター動作)確認済/.test(o)) && opBase.some(o => o.startsWith('動作未確認'))) lastGenWarnings.push('動作の「確認済」と「動作未確認」が両方付いています。どちらか一方にしてください');
+  {
+    const has = re => [...opBase, ...opItems].find(o => re.test(o));
+    [[/^(通電|出音|シャッター動作)確認済/, /^通電しま/], [/^シャッター動作確認済/, /^シャッターが切れません/],
+     [/^SACD動作確認済/, /^SACDは(再生できません|動作未確認)/], [/^SACDは再生できません/, /^SACDは動作未確認/]].forEach(([a, b]) => {
+      if(has(a) && has(b)) lastGenWarnings.push(`動作の「${has(a)}」と「${has(b)}」が両方付いています。どちらか一方にしてください`);
+    });
+  }
+  if(chkLostLabels().length) lastGenWarnings.push(`ランクや種別を変えたため「${chkLostLabels().join('」「')}」が外れています。必要なら自由記入に書いてください`);
   if(noKotchakuChk && kotchakuLine) lastGenWarnings.push('「固着はありません」と「固着があります」が両方付いています。どちらか一方にしてください');
   if(opToggle && opBaseLost.length) lastGenWarnings.push(`ランクなどを変えたため、動作の「${opBaseLost.join('」「')}」を引き継げませんでした。動作を選び直してください`);
   if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
@@ -2767,6 +2799,7 @@ function generate() {
       if(h||w||d) jitboxShort += ` ①H約${h}mm×W約${w}mm×D約${d}mm`;
       if(jitboxWeightChk && jitboxWeightFmt) jitboxShort += ` ${jitboxWeightFmt}`;
       if(h2||w2||d2) jitboxShort += ` ②H約${h2}mm×W約${w2}mm×D約${d2}mm`;
+      else if(jitbox2WeightChk && jitbox2WeightFmt) jitboxShort += ' ②'; // 印が無いと③で1台目の重量と区別できない
       if(jitbox2WeightChk && jitbox2WeightFmt) jitboxShort += ` ${jitbox2WeightFmt}`;
     } else {
       if(jitboxSize) sizeLines += `・★【${jitboxSize}】<BR>\n`;
@@ -2933,9 +2966,27 @@ function setOutputError(msg) {
   ['out-yahoo', 'out-internal'].forEach(id => document.getElementById(id).classList.toggle('output-error', !!msg));
 }
 
+// コピーボタンの表示を一時的に変える。元の文字は最初の1回だけ覚える。
+// 前は押すたびに今の文字を「元の文字」として覚えていたので、続けて2回押すと「コピーしました！」のまま戻らず、
+// その後に生成が止まってもコピーできたように見えていた
+const COPY_BTN_IDS = ['btn-yahoo', 'btn-internal', 'btn-parse-copy'];
+const copyBtnTimers = {};
+function flashCopyBtn(btn, text, isOk, ms) {
+  if(!btn.dataset.label) btn.dataset.label = btn.textContent;
+  clearTimeout(copyBtnTimers[btn.id]);
+  btn.textContent = text;
+  btn.classList.toggle('btn-ok', isOk);
+  copyBtnTimers[btn.id] = setTimeout(() => resetCopyBtn(btn), ms);
+}
+function resetCopyBtn(btn) {
+  clearTimeout(copyBtnTimers[btn.id]);
+  if(btn.dataset.label) btn.textContent = btn.dataset.label;
+  btn.classList.remove('btn-ok');
+}
+function resetCopyBtns() { COPY_BTN_IDS.forEach(id => resetCopyBtn(document.getElementById(id))); }
+
 function copyToClipboard(text, btnId) {
   const btn = document.getElementById(btnId);
-  const orig = btn.textContent;
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
@@ -2949,12 +3000,9 @@ function copyToClipboard(text, btnId) {
   document.body.removeChild(ta);
   if(ok) {
     unsavedInput = false;
-    btn.textContent = 'コピーしました！';
-    btn.classList.add('btn-ok');
-    setTimeout(()=>{btn.textContent=orig;btn.classList.remove('btn-ok');},2000);
+    flashCopyBtn(btn, 'コピーしました！', true, 2000);
   } else {
-    btn.textContent = 'コピーできませんでした';
-    setTimeout(()=>{btn.textContent=orig;},3000);
+    flashCopyBtn(btn, 'コピーできませんでした', false, 3000);
     alert('コピーに失敗しました。クリップボードは前のままです。出力欄のテキストを手動でコピーしてください。');
   }
   return ok;
@@ -3209,6 +3257,10 @@ function confirmReset() {
 }
 function resetAll() {
   clearAllFieldErrors();
+  resetCopyBtns();
+  lastGenWarnings = []; // 前の商品の橙の注意を残さない
+  const genWarnEl = document.getElementById('gen-warning');
+  genWarnEl.textContent = ''; genWarnEl.classList.add('hidden');
   // カテゴリは保持（連続で同じカテゴリを扱うことが多いため）
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
   document.querySelector('.rank-' + DEFAULT_RANK).classList.add('active');
@@ -3523,12 +3575,13 @@ function parsePastedMemo() {
 
   const lines = text.split('\n');
   const data = {};
+  const seenKeys = [];
   lines.forEach(line => {
     // 1行に複数フィールドが「|」区切りで入っている場合に対応
     const segments = line.split('|');
     segments.forEach(seg => {
       const m = seg.match(/^([^：:]+)[：:](.*)$/);
-      if(m) data[m[1].trim()] = m[2].trim();
+      if(m) { data[m[1].trim()] = m[2].trim(); seenKeys.push(m[1].trim()); }
     });
   });
 
@@ -3543,6 +3596,13 @@ function parsePastedMemo() {
     return false;
   }
   const missingKeys = REQUIRED_KEYS.filter(k => data[k] === undefined);
+  // 同じ行が2回あれば、メモが2件以上貼られている。後の値で上書きすると、2件目だけがコピーされたり2商品が混ざったりするので止める
+  const dupKeys = REQUIRED_KEYS.filter(k => seenKeys.filter(s => s === k).length > 1);
+  if(dupKeys.length) {
+    resultEl.textContent = `⚠ メモが2件以上貼られているようです（「${dupKeys.join('・')}」の行が2回以上あります）。解析もコピーもしていません（クリップボードは前のままです）。1件だけ貼り直してください。`;
+    resultEl.style.color = '#c00';
+    return false;
+  }
 
   // 前回の解析・入力状態をクリアしてから復元（連続解析時の残留防止）
   resetAll();
@@ -3885,12 +3945,14 @@ function parsePastedMemo() {
         const seg1 = seg2Idx>=0 ? sizeRaw.slice(0, seg2Idx) : sizeRaw;
         const seg2 = seg2Idx>=0 ? sizeRaw.slice(seg2Idx) : '';
         const w1M = seg1.match(/約([\d.]+)kg/);
+        // 前の版のメモは、②の寸法が無いと「②」の印も無く「約10kg 約20kg」と並ぶ。2つ目を②の重量とみなす
+        const oldW2 = seg2Idx < 0 ? [...seg1.matchAll(/約([\d.]+)kg/g)][1] : null;
         if(w1M) {
           document.getElementById('jitbox-weight-chk').checked = true;
           toggleJitboxWeight();
           document.getElementById('jitbox-weight-input').value = w1M[1];
         }
-        const w2M = seg2.match(/約([\d.]+)kg/);
+        const w2M = seg2.match(/約([\d.]+)kg/) || oldW2;
         if(w2M) {
           document.getElementById('jitbox2-weight-chk').checked = true;
           toggleJitbox2Weight();
@@ -4045,6 +4107,7 @@ function parsePastedMemo() {
 }
 
 function parseAndCopy() {
+  resetCopyBtns();
   const ok = parsePastedMemo();
   if(!ok) return;
   if(lastParseUnrestored.length) return; // 欠けた出品文はコピーしない（理由は parsePastedMemo が表示済み）
