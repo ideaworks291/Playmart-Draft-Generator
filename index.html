@@ -135,7 +135,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.18-memofix5</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix1</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -293,7 +293,8 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   </div>
   <div id="op-section">
     <div class="sub-title">基本</div>
-    <div class="radio-group" id="op-base"></div>
+    <div class="radio-group" id="op-base" onchange="onOpBaseChange()"></div>
+    <div id="op-base-note" class="hidden" style="font-size:12px;color:#c00;margin-top:6px"></div>
     <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px" id="kotchaku-area">
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
         <input type="checkbox" id="no-kotchaku-chk"> 固着はありません。
@@ -1468,7 +1469,10 @@ function captureChkState() {
   return {
     app: [...document.querySelectorAll('.ach:checked')].map(c => ({ v: c.value, locs: [...(c.closest('.loc-row')?.querySelectorAll('.loc-btn.active') || [])].map(b => b.dataset.loc) })),
     op: [...document.querySelectorAll('.och:checked')].map(c => c.value),
-    base: [...document.querySelectorAll('.op-base-chk:checked')].map(c => c.value),
+    base: checkedOpBase(),
+    // 触っていなければ引き継がず、新しいランクの既定にする（今までどおり）
+    baseTouched: opBaseTouched || checkedOpBase().join('\n') !== opBaseDefault.join('\n'),
+    baseLost: opBaseLost,
   };
 }
 function restoreChkState(st) {
@@ -1480,8 +1484,33 @@ function restoreChkState(st) {
     if(row) locs.forEach(l => { const b = row.querySelector(`.loc-btn[data-loc="${escAttr(l)}"]`); if(b) b.classList.add('active'); });
   });
   st.op.forEach(v => { const c = [...document.querySelectorAll('.och')].find(x => x.value === v); if(c) c.checked = true; });
+  if(st.baseTouched) restoreOpBase(st);
+}
+
+// ===== 動作の基本項目の引き継ぎ =====
+let opBaseTouched = false; // 動作の基本項目を人が触ったか
+let opBaseDefault = [];    // 作り直した直後（既定）のチェック
+let opBaseLost = [];       // 引き継げなかった選択（選び直すまで注意を出す）
+// ランクによって語尾だけ違う、同じ意味の選択肢
+const OP_BASE_ALIAS = {'動作未確認です。':'動作未確認となります。', '動作未確認となります。':'動作未確認です。'};
+
+function checkedOpBase() { return [...document.querySelectorAll('.op-base-chk:checked')].map(c => c.value); }
+function setOpBaseLost(lost) {
+  opBaseLost = lost;
+  const note = document.getElementById('op-base-note');
+  note.textContent = lost.length ? `⚠ 変更前の「${lost.join('」「')}」を引き継げませんでした。動作を選び直してください。` : '';
+  note.classList.toggle('hidden', !lost.length);
+}
+function onOpBaseChange() { opBaseTouched = true; setOpBaseLost([]); }
+function restoreOpBase(st) {
   const bases = [...document.querySelectorAll('.op-base-chk')];
-  if(st.base.length && st.base.every(v => bases.some(b => b.value === v))) bases.forEach(b => { b.checked = st.base.includes(b.value); });
+  const hits = st.base.map(v => bases.find(b => b.value === v) || bases.find(b => b.value === OP_BASE_ALIAS[v]));
+  const exclusive = bases.some(b => b.hasAttribute('onchange'));
+  // 同じ選択肢が無い、または1つしか選べないのに複数あるときは、推測で選ばず全部外して選び直してもらう
+  const ok = hits.every(Boolean) && !(exclusive && hits.length > 1);
+  bases.forEach(b => { b.checked = ok && hits.includes(b); });
+  opBaseTouched = true;
+  setOpBaseLost(ok ? st.baseLost : st.base);
 }
 
 function selCat(btn) {
@@ -1654,9 +1683,13 @@ function selRank(btn) {
   btn.classList.add('active');
   currentRank = btn.dataset.v;
   updateRankNotes(currentRank);
-  buildOpBase();
+  // 選択肢はランクで変わるので作り直すが、選んだ動作は引き継ぐ。前は作り直すだけだったため、
+  // 「動作未確認です。」を選んだ後にランクを変えると、既定の「出音確認済です。」に黙って戻っていた
+  const st = captureChkState();
+  if(currentCat === 'cymbal') buildChks(); // シンバルは外装の選択肢もランクで変わる
+  else buildOpBase();
+  restoreChkState(st);
   buildConditionOptions(); // 状態の選択肢はランクごとに違うため作り直す
-  if(currentCat === 'cymbal') buildChks();
 }
 
 const LOCATION_ITEMS = ['削れキズ','剥がれキズ','擦りキズ','線キズ','汚れの固着','変色','サビ','打痕','へこみ','ベタつき','シールまたはテープの貼付け','シールまたはテープの貼付け痕','書き込み','歪み','色褪せ','割れ','ヒビ','塗装クラック'];
@@ -1865,6 +1898,9 @@ function buildOpBase() {
     // その他：排他、C/Dは1番目デフォルトチェック
     el.innerHTML = opts.map((t,i)=>`<label><input type="checkbox" class="op-base-chk" value="${t}" onchange="exclusiveCheck(this)"${isCD && i===0?' checked':''}> ${t}</label>`).join('');
   }
+  opBaseTouched = false;
+  opBaseDefault = checkedOpBase();
+  setOpBaseLost([]);
 }
 
 function toggleOpSection() {
@@ -2483,6 +2519,17 @@ function generate() {
   const sizeVal = document.getElementById('size-input').value.trim();
   const multiChkEarly = document.getElementById('multi-chk').checked;
   const multiValEarly = buildMultiSizeText();
+  // 複数個口でサイズが空の行があると、その行が黙って抜けて合計個口数も減るため止める
+  const multiInputs = [...document.querySelectorAll('.multi-size-input')];
+  multiInputs.forEach(i => { i.style.borderColor = ''; i.style.background = ''; }); // 前回の赤枠を消す
+  if(multiChkEarly && carrier !== 'JITBOX' && carrier !== '直接引取のみ') {
+    const blank = multiInputs.find(i => !i.value.trim());
+    if(blank) {
+      blank.style.borderColor = '#c00'; blank.style.background = '#fff0f0'; blank.focus();
+      clearOutputsWithError(`複数個口の「${blank.closest('.multi-size-row').querySelector('.multi-row-label').textContent}」のサイズが空のため生成できませんでした。サイズを${blank.tagName === 'SELECT' ? '選んで' : '入力して'}ください。使わない行は「－」で消してください。`);
+      return;
+    }
+  }
   if((carrier === 'ゆうパック' || carrier === '佐川急便' || carrier === 'ヤマト運輸' || carrier === '西濃運輸') && !sizeVal && !(multiChkEarly && multiValEarly)) {
     document.getElementById('size-input').style.borderColor = '#c00';
     document.getElementById('size-input').style.background = '#fff0f0';
@@ -2643,6 +2690,7 @@ function generate() {
     const soundNg = opBase.some(o => o === '出音しませんでした。' || o === '出音しません。') || (noSoundChk && !noSoundPart);
     if(soundOk && soundNg) lastGenWarnings.push('「出音確認済」と、部位の無い「出音しませんでした」が両方付いています。どちらか一方にするか、出音しない部位を入れてください');
   }
+  if(opToggle && opBaseLost.length) lastGenWarnings.push(`ランクなどを変えたため、動作の「${opBaseLost.join('」「')}」を引き継げませんでした。動作を選び直してください`);
   if(opToggle && !opLines) lastGenWarnings.push('動作の項目が1つも選ばれていないため、◆動作◆が見出しだけになっています。項目を選ぶか、「動確不要品」にしてください');
   // G/Jの保証対象外の旨は、動作欄の直後に付けるランク別の免責（WORDING.opDisclaimer）に含まれているため、
   // ここでは足さない（重複表示を避けるため。B-4）
@@ -3547,6 +3595,8 @@ function parsePastedMemo() {
         const locs = locMatch[1].split('、');
         const itemName = locMatch[2];
         const row = [...document.querySelectorAll('.loc-row')].find(r => r.querySelector('.ach').value === itemName);
+        // 知らない場所が1つでもあれば復元できなかった扱いにする（前はその場所だけ黙って消えていた）
+        const locsKnown = row && locs.every(loc => row.querySelector(`.loc-btn[data-loc="${escAttr(loc)}"]`));
         if(row) {
           const chk = row.querySelector('.ach');
           chk.checked = true;
@@ -3555,7 +3605,8 @@ function parsePastedMemo() {
             const btn = row.querySelector(`.loc-btn[data-loc="${escAttr(loc)}"]`);
             if(btn) btn.classList.add('active');
           });
-          appMatched++;
+          if(locsKnown) appMatched++;
+          else appUnmatched.push(part);
         } else appUnmatched.push(part);
       } else {
         // 通常項目 or グループB
@@ -3597,6 +3648,9 @@ function parsePastedMemo() {
   const opRaw = (data['動作']||'').trim();
   let opMatched = 0, opTotal = 0;
   const opUnmatched = []; // 復元できなかった動作の項目
+  // メモに動作の行があるなら、ランクC/Dの既定チェックを外してから復元する。
+  // 残すと、メモに無い「出音確認済です。」が出品文に出てしまう（「動作：なし」のメモなど）
+  if(data['動作'] !== undefined) document.querySelectorAll('.op-base-chk').forEach(c => { c.checked = false; });
   if(opRaw && opRaw !== 'なし') {
     const knownOp = [...document.querySelectorAll('.op-base-chk, .och')].map(c => c.value).concat(['固着はありません。', '（動確不要品）']);
     const parts = splitMemoList(opRaw, knownOp);
@@ -3711,12 +3765,15 @@ function parsePastedMemo() {
   }
   const VIOLIN_LABEL_REVERSE = {'バイオリン':'violin','ビオラ':'viola','チェロ':'cello','ウクレレ':'ukulele'};
   const violinM = sizeRaw.match(/^(バイオリン|ビオラ|チェロ|ウクレレ)([^\s（]+)(?:（弓([^\s）]+)）)?\s/);
+  const sizeUnmatched = []; // 復元できなかった楽器のサイズ（既定の4/4のまま出品文にしないため、コピーを止める）
+  if(cat === 'violin' && !violinM) sizeUnmatched.push('楽器の種別とサイズ（例：バイオリン4/4）');
   if(violinM && cat === 'violin') {
     violinType = VIOLIN_LABEL_REVERSE[violinM[1]];
     document.querySelector(`input[name="violin-type"][value="${violinType}"]`).checked = true;
     rebuildViolinSizeOptions();
     const sel = document.getElementById('violin-size-select');
     if([...sel.options].some(o => o.value === violinM[2])) sel.value = violinM[2];
+    else sizeUnmatched.push(`${violinM[1]}${violinM[2]}`);
     const isUkulele = violinType === 'ukulele';
     document.getElementById('bow-size-area').classList.toggle('hidden', isUkulele);
     if(!isUkulele) {
@@ -3726,6 +3783,7 @@ function parsePastedMemo() {
         toggleBowSize();
         const bowSel = document.getElementById('bow-size-select');
         if([...bowSel.options].some(o => o.value === violinM[3])) bowSel.value = violinM[3];
+        else sizeUnmatched.push(`弓${violinM[3]}`);
       }
     }
     sizeRaw = sizeRaw.slice(violinM[0].length).trim();
@@ -3906,7 +3964,7 @@ function parsePastedMemo() {
   resultEl.textContent = `解析完了：外装 ${appMatched}/${appTotal}項目・動作 ${opMatched}/${opTotal}項目を復元しました。`
     + (warnings.length ? ` ※${warnings.join('／')}。生成内容を必ず確認してください。` : '');
   // 復元できなかった項目があるときは、欠けた出品文をコピーしないよう止める（parseAndCopy が見る）
-  lastParseUnrestored = [...appUnmatched.map(t => `外装「${t}」`), ...opUnmatched.map(t => `動作「${t}」`)];
+  lastParseUnrestored = [...appUnmatched.map(t => `外装「${t}」`), ...opUnmatched.map(t => `動作「${t}」`), ...sizeUnmatched.map(t => `サイズ「${t}」`)];
   if(lastParseUnrestored.length) {
     resultEl.style.color = '#c00';
     resultEl.textContent = `⚠ 復元できなかった項目があるため、コピーしていません（クリップボードは前のままです）：${lastParseUnrestored.join('、')}。`

@@ -149,8 +149,8 @@ async function testShippingGroupResolution() {
     doc.getElementById('multi-chk').checked = c.multi;
     if (c.multi) {
       doc.getElementById('multi-chk').dispatchEvent(new window.Event('change'));
-      const multiInput = doc.getElementById('multi-size-input');
-      if (multiInput) multiInput.value = '140,120';
+      // 前は今は無い id（#multi-size-input）に入れていて、個口サイズが空のまま通っていた
+      doc.querySelector('.multi-size-input').value = '140';
     }
     doc.getElementById('mgmt-number-input').value = '500' + i;
     doc.getElementById('yahoo-title-input').value = '配送グループテスト' + i;
