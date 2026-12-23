@@ -12,12 +12,14 @@
  *   ledgerExport(拠点, 見ていた行)  … CSVに出す行を「CSV出力済」にして返す（画面に出ていた内容のものだけ）
  *   ledgerExportBatch(出力の回)     … 同じ回のCSVをもう一度出すための行を返す
  *
+ * 出品した後の状態（出品済・落札・未落札）の反映は Results.gs。
+ *
  * 書き込みはすべて LockService で1件ずつ順番に行う（複数人が同時に押しても行が壊れない・消えないように）。
  */
 
 var LEDGER_SHEET_NAME = '商品台帳';
 var LEDGER_STATUS = { draft: '下書き済', exported: 'CSV出力済', listed: '出品済', sold: '落札', unsold: '未落札', canceled: '取消' };
-// 1行目＝列の名前（プログラムが読む）、2行目＝説明。並びを変えると読めなくなるため、列を足すときは一番右に
+// 1行目＝列の名前（プログラムが読む）、2行目＝説明。並びを変えると、使用中のシートが読めなくなる（公開後に列を足すときは移し替えが要る）
 var LEDGER_COLUMNS = [
   ['mgmtNumber', '管理番号'], ['store', '拠点'], ['status', '状態'], ['title', 'タイトル'],
   ['category', 'カテゴリ'], ['rank', 'ランク'], ['pattern', '出品パターン'], ['startPrice', '開始価格'],
@@ -25,7 +27,9 @@ var LEDGER_COLUMNS = [
   ['shippingSize', 'サイズ（CSVの重量設定列）'], ['shippingGroup', '配送グループ'], ['yahooState', '商品の状態（CSV）'],
   ['createdBy', '登録者'], ['createdAt', '登録日時'], ['updatedBy', '更新者'], ['updatedAt', '更新日時'],
   ['exportId', 'CSV出力の回（同じ値＝同じCSV）'], ['exportedBy', 'CSV出力者'], ['exportedAt', 'CSV出力日時（集計の出品日）'],
-  ['listedAt', '出品日（ステップ4で記入）'], ['endAt', '終了日（ステップ4で記入）'], ['soldPrice', '落札価格（ステップ4で記入）'],
+  // ここから6列は「出品結果を取り込む」（Results.gs）が書く。まとめて書くため、この6列は離さない
+  ['listedAt', '最初の出品日時'], ['endAt', '終了日時（落札は注文日時）'], ['soldPrice', '落札価格'],
+  ['auctionId', 'オークションID'], ['relistCount', '再出品の回数（取り込みで分かった分）'], ['resultAt', '結果を取り込んだ日時'],
   // 長い2列は最後に置く。一覧の読み込みではここを読まない（全行の説明文を読むと遅くなるため）
   ['memo', '自社記録メモ（新4行。③メモ貼付で復元できる）'], ['description', '説明HTML（CSVの説明列。直さない）']
 ];
@@ -239,6 +243,9 @@ function ledgerExportBatch(exportId) {
  * 「FY27販売進捗」には一切書き込まない（このスプレッドシートの中で完結する）。
  */
 var SUMMARY_SHEET_NAME = '集計';
+var RESULT_SHEET_NAME = '結果集計';
+var ACTION_SHEET_NAME = '要対応';
+var ACTION_NOT_LISTED_DAYS = 3; // CSVを出してから何日たっても出品を確認できなければ「要対応」に出すか
 // 出品数に数える状態：CSVを出した後の状態すべて。下書き済・取消は数えない
 var SUMMARY_COUNTED_STATUSES = [LEDGER_STATUS.exported, LEDGER_STATUS.listed, LEDGER_STATUS.sold, LEDGER_STATUS.unsold];
 var SUMMARY_MAP_FIRST_ROW = 5; // 拠点の表示名の表（拠点キー｜表示名）の1行目
@@ -250,71 +257,139 @@ function columnLetter_(n) {
   return s;
 }
 
+// 台帳の列を式で参照する書き方（例 '商品台帳'!C3:C）
+function ledgerRef_(key) { var L = columnLetter_(ledgerCol_(key)); return "'" + LEDGER_SHEET_NAME + "'!" + L + '3:' + L; }
+// 拠点キー → 表示名。表に無い拠点はキーのまま出す
+function storeNameFormula_(mapRange) { return 'IFERROR(VLOOKUP(' + ledgerRef_('store') + ',' + mapRange + ',2,FALSE),' + ledgerRef_('store') + ')'; }
+function moneyFormula_(key) { return 'IFERROR(VALUE(' + ledgerRef_(key) + '),0)'; }
+
 /**
  * 集計の式を作る。mapRange：拠点キー→表示名の表（例 $A$5:$B$7）。
- * 台帳の4列（CSV出力日・拠点・見立価格・状態）から {日付, 拠点名, 金額, 数えるなら1} の表を作り、QUERY で日付ごとにまとめる。
+ * 台帳から {日付, 拠点名, 金額, 数えるなら1} の表を作り、QUERY で日付ごとにまとめる。
+ * 日付は、最初の出品日が分かっていればそれ、まだならCSVを出した日。
  * 台帳は書式なしテキストで保存しているため、見立価格は VALUE で数字に直す（空欄・数字以外は0円）。
+ * 式が壊れたときに「商品なし」と見間違えないよう、エラーは隠さずそのまま出す（空のときだけ文を出す）。
  */
 function summaryFormulas_(mapRange) {
-  var ref = function (key) { var L = columnLetter_(ledgerCol_(key)); return "'" + LEDGER_SHEET_NAME + "'!" + L + '3:' + L; };
-  var store = ref('store');
   var statuses = '{' + SUMMARY_COUNTED_STATUSES.map(function (s) { return '"' + s + '"'; }).join(',') + '}';
-  var data = 'ARRAYFORMULA({LEFT(' + ref('exportedAt') + ',10),' +
-    'IFERROR(VLOOKUP(' + store + ',' + mapRange + ',2,FALSE),' + store + '),' +
-    'IFERROR(VALUE(' + ref('estimatePrice') + '),0),' +
-    'IF(ISNUMBER(MATCH(' + ref('status') + ',' + statuses + ',0)),1,0)})';
+  var data = 'ARRAYFORMULA({IF(' + ledgerRef_('listedAt') + '<>"",LEFT(' + ledgerRef_('listedAt') + ',10),LEFT(' + ledgerRef_('exportedAt') + ',10)),' +
+    storeNameFormula_(mapRange) + ',' + moneyFormula_('estimatePrice') + ',' +
+    'IF(ISNUMBER(MATCH(' + ledgerRef_('status') + ',' + statuses + ',0)),1,0)})';
   var where = " where Col4=1 and Col1<>'' group by Col1";
+  var wrap = function (query, empty) { return '=IF(COUNTA(' + ledgerRef_('exportedAt') + ')=0,"' + empty + '",QUERY(' + data + ',"' + query + '",0))'; };
   return {
     // 左：日付と全拠点の合計（新しい日が上）
-    total: '=IFERROR(QUERY(' + data + ',"select Col1, count(Col1), sum(Col3)' + where +
-      " order by Col1 desc label Col1 '日付（CSV出力日）', count(Col1) '出品数（全拠点）', sum(Col3) '見込み金額（全拠点）'\",0)," +
-      '"まだCSVを出した商品はありません")',
+    total: wrap('select Col1, count(Col1), sum(Col3)' + where +
+      " order by Col1 desc label Col1 '出品日', count(Col1) '出品数（全拠点）', sum(Col3) '見込み金額（全拠点）'", 'まだCSVを出した商品はありません'),
     // 右：拠点別（拠点ごとに「出品数」「見込み金額」の2列）。行の並びは左と同じ（同じまとめ方・同じ並び順）
-    byStore: '=IFERROR(QUERY(' + data + ',"select count(Col1), sum(Col3)' + where +
-      " pivot Col2 order by Col1 desc label count(Col1) '出品数', sum(Col3) '見込み金額'\",0),\"\")"
+    byStore: wrap('select count(Col1), sum(Col3)' + where +
+      " pivot Col2 order by Col1 desc label count(Col1) '出品数', sum(Col3) '見込み金額'", '')
   };
 }
 
-/** 集計シートを作る（メニューから。最初の1回）。すでにあれば触らない（人が直した表示名・式を消さないため） */
+/** 結果集計の式：終了した日ごとの落札件数・落札金額・未落札件数 */
+function resultFormulas_(mapRange) {
+  var st = ledgerRef_('status');
+  var sold = '"' + LEDGER_STATUS.sold + '"', unsold = '"' + LEDGER_STATUS.unsold + '"';
+  var data = 'ARRAYFORMULA({LEFT(' + ledgerRef_('endAt') + ',10),' + storeNameFormula_(mapRange) + ',' +
+    'IF(' + st + '=' + sold + ',1,0),IF(' + st + '=' + sold + ',' + moneyFormula_('soldPrice') + ',0),IF(' + st + '=' + unsold + ',1,0)})';
+  var where = " where (Col3=1 or Col5=1) and Col1<>'' group by Col1";
+  var wrap = function (query, empty) {
+    return '=IF(COUNTIF(' + st + ',' + sold + ')+COUNTIF(' + st + ',' + unsold + ')=0,"' + empty + '",QUERY(' + data + ',"' + query + '",0))';
+  };
+  return {
+    total: wrap('select Col1, sum(Col3), sum(Col4), sum(Col5)' + where +
+      " order by Col1 desc label Col1 '終了日', sum(Col3) '落札件数（全拠点）', sum(Col4) '落札金額（全拠点）', sum(Col5) '未落札件数（全拠点）'", 'まだ落札・未落札の商品はありません'),
+    byStore: wrap('select sum(Col3), sum(Col4), sum(Col5)' + where +
+      " pivot Col2 order by Col1 desc label sum(Col3) '落札件数', sum(Col4) '落札金額', sum(Col5) '未落札件数'", '')
+  };
+}
+
+/** 要対応の式：出品されていない商品と、売れ残っている商品。該当なし（#N/A）のときだけ文を出す */
+function actionFormulas_() {
+  var pick = function (cols, cond, sortCol) {
+    return '=IFNA(SORT(FILTER({' + cols.join(',') + '},' + cond.join(',') + '),' + sortCol + ',TRUE),"該当なし")';
+  };
+  var st = ledgerRef_('status');
+  return {
+    notListed: pick([ledgerRef_('mgmtNumber'), ledgerRef_('store'), ledgerRef_('title'), ledgerRef_('exportedAt'), ledgerRef_('exportedBy')],
+      [st + '="' + LEDGER_STATUS.exported + '"', 'LEFT(' + ledgerRef_('exportedAt') + ',10)<=TEXT(TODAY()-' + ACTION_NOT_LISTED_DAYS + ',"yyyy-mm-dd")'], 4),
+    unsold: pick([ledgerRef_('mgmtNumber'), ledgerRef_('store'), ledgerRef_('title'), ledgerRef_('endAt'), ledgerRef_('relistCount'), ledgerRef_('estimatePrice'), ledgerRef_('auctionId')],
+      [st + '="' + LEDGER_STATUS.unsold + '"'], 4)
+  };
+}
+
+// 見出し（太字）と説明（灰色）を1つずつ書く
+function putHead_(sh, row, col, text) { sh.getRange(row, col, 1, 1).setValues([[text]]).setFontWeight('bold'); }
+function putNote_(sh, row, col, text) { sh.getRange(row, col, 1, 1).setValues([[text]]).setFontColor('#888888'); }
+
+/** 集計・結果集計・要対応のシートを作る（メニューから。最初の1回）。すでにあるシートは触らない（人が直した表示名・式を消さないため） */
 function setupSummarySheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (ss.getSheetByName(SUMMARY_SHEET_NAME)) {
-    var skip = 'シート「' + SUMMARY_SHEET_NAME + '」はすでにあるため触っていません。作り直したいときはシートを削除してから実行してください';
-    notify_(skip);
-    return skip;
-  }
   ledgerSheet_(); // 式の参照先（商品台帳）が無いと式がエラーのまま残るため、先に作っておく
+  var made = [], skipped = [];
+  var make = function (name, fill) {
+    if (ss.getSheetByName(name)) { skipped.push(name); return; }
+    fill(ss.insertSheet(name));
+    made.push(name);
+  };
+  make(SUMMARY_SHEET_NAME, fillSummarySheet_);
+  // 拠点の表示名は「集計」シートの表を使う（直す場所を1か所にするため）
+  var sum = ss.getSheetByName(SUMMARY_SHEET_NAME);
+  var last = SUMMARY_MAP_FIRST_ROW;
+  // 表の終わりは、拠点キーと表示名の両方が入っている最後の行（すぐ下の見出しを表に含めない）
+  while (sum.getRange(last + 1, 1, 1, 2).getDisplayValues()[0].every(function (v) { return v !== ''; })) last++;
+  make(RESULT_SHEET_NAME, function (sh) { fillResultSheet_(sh, "'" + SUMMARY_SHEET_NAME + "'!$A$" + SUMMARY_MAP_FIRST_ROW + ':$B$' + last); });
+  make(ACTION_SHEET_NAME, fillActionSheet_);
+  var msg = (made.length ? '作ったシート：' + made.join('、') : '新しく作ったシートはありません') +
+    (skipped.length ? '\nすでにあるため触っていないシート：' + skipped.join('、') + '（作り直したいときはシートを削除してから実行）' : '');
+  notify_(msg);
+  return msg;
+}
+
+function fillSummarySheet_(sh) {
   var stores = readMasters_().masters.stores;
   var keys = Object.keys(stores);
-  var sh = ss.insertSheet(SUMMARY_SHEET_NAME);
-  sh.getRange(1, 1, 2, 1).setValues([
-    ['集計（商品台帳から自動で計算。このスプレッドシートの外には書き込みません）'],
-    ['出品数＝' + SUMMARY_COUNTED_STATUSES.join('・') + 'の件数／日付＝CSVを出力した日／見込み金額＝見立価格の合計（空欄は0円）']
-  ]);
-  sh.getRange(1, 1, 1, 1).setFontWeight('bold');
-  sh.getRange(2, 1, 1, 1).setFontColor('#888888');
+  putHead_(sh, 1, 1, '集計（商品台帳から自動で計算。このスプレッドシートの外には書き込みません）');
+  putNote_(sh, 2, 1, '出品数＝' + SUMMARY_COUNTED_STATUSES.join('・') + 'の件数／出品日＝最初に出品した日（まだ分からなければCSVを出した日）／見込み金額＝見立価格の合計（空欄は0円）');
 
-  // 拠点の表示名の表。右の表の見出しに使う。直してよい（拠点キーは台帳の「拠点」列の値なので変えない）
-  var head = sh.getRange(SUMMARY_MAP_FIRST_ROW - 1, 1, 1, 2);
-  head.setValues([['拠点キー', '表示名（直してよい）']]);
-  head.setFontWeight('bold');
+  // 拠点の表示名の表。表の見出しに使う。直してよい（拠点キーは台帳の「拠点」列の値なので変えない）
+  putHead_(sh, SUMMARY_MAP_FIRST_ROW - 1, 1, '拠点キー');
+  putHead_(sh, SUMMARY_MAP_FIRST_ROW - 1, 2, '表示名（直してよい）');
   if (keys.length) {
     var map = sh.getRange(SUMMARY_MAP_FIRST_ROW, 1, keys.length, 2);
     map.setNumberFormat('@'); // 拠点キー・表示名が数字や日付に化けないよう、文字として入れる
     map.setValues(keys.map(function (k) { return [k, stores[k].shortName || stores[k].storeName || k]; }));
   }
   var mapLast = SUMMARY_MAP_FIRST_ROW + Math.max(keys.length, 1) - 1;
-  var mapRange = '$A$' + SUMMARY_MAP_FIRST_ROW + ':$B$' + mapLast;
 
   // 表示名の表の2行下から集計表。式のセルは書式なしテキストにしない（式が文字のまま表示されてしまうため）
   var tableRow = mapLast + 3;
-  sh.getRange(tableRow - 1, 1, 1, 1).setValues([['日別・拠点別（台帳が変わると自動で更新）']]);
-  sh.getRange(tableRow - 1, 1, 1, 1).setFontWeight('bold');
-  var f = summaryFormulas_(mapRange);
+  putHead_(sh, tableRow - 1, 1, '日別・拠点別（台帳が変わると自動で更新）');
+  var f = summaryFormulas_('$A$' + SUMMARY_MAP_FIRST_ROW + ':$B$' + mapLast);
   sh.getRange(tableRow, 1, 1, 1).setValues([[f.total]]);
   sh.getRange(tableRow, 5, 1, 1).setValues([[f.byStore]]); // 左の表（3列）と1列あけて右に置く
   sh.setFrozenRows(tableRow);
-  var msg = 'シート「' + SUMMARY_SHEET_NAME + '」を作りました。CSVを出力すると、出力した日の行に件数と見込み金額が出ます';
-  notify_(msg);
-  return msg;
+}
+
+function fillResultSheet_(sh, mapRange) {
+  putHead_(sh, 1, 1, '結果集計（終了した日ごとの落札・未落札。商品台帳から自動で計算）');
+  putNote_(sh, 2, 1, '「出品結果を取り込む」で反映した分だけ数えます。未落札は、出し直すとここから外れます');
+  var f = resultFormulas_(mapRange);
+  sh.getRange(4, 1, 1, 1).setValues([[f.total]]);
+  sh.getRange(4, 6, 1, 1).setValues([[f.byStore]]); // 左の表（4列）と1列あけて右に置く
+  sh.setFrozenRows(4);
+}
+
+function fillActionSheet_(sh) {
+  putHead_(sh, 1, 1, 'CSVを出して' + ACTION_NOT_LISTED_DAYS + '日以上たっても、出品を確認できていない商品');
+  putNote_(sh, 2, 1, '「出品中」「終了分」を取り込んでいないと、出品していてもここに残ります');
+  putHead_(sh, 1, 7, '売れ残っている商品（終了日の古い順）');
+  putNote_(sh, 2, 7, '落札されないまま120日たつと、ストア側のデータが消えることがあります');
+  sh.getRange(3, 1, 1, 5).setValues([['管理番号', '拠点', 'タイトル', 'CSV出力日時', 'CSV出力者']]).setFontWeight('bold');
+  sh.getRange(3, 7, 1, 7).setValues([['管理番号', '拠点', 'タイトル', '終了日時', '再出品の回数', '見立価格', 'オークションID']]).setFontWeight('bold');
+  var f = actionFormulas_();
+  sh.getRange(4, 1, 1, 1).setValues([[f.notListed]]);
+  sh.getRange(4, 7, 1, 1).setValues([[f.unsold]]);
+  sh.setFrozenRows(3);
 }

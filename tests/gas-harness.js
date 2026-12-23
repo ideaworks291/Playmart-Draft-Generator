@@ -143,7 +143,7 @@ function createGas(ss = new FakeSpreadsheet()) {
     console,
   };
   vm.createContext(sandbox);
-  for (const f of ['Masters.gs', 'Defaults.gs', 'Ledger.gs', 'Code.gs']) {
+  for (const f of ['Masters.gs', 'Defaults.gs', 'Ledger.gs', 'Results.gs', 'Code.gs']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'gas', f), 'utf-8'), sandbox, { filename: `gas/${f}` });
   }
   return { gas: sandbox, ss, logs, state, setUser: u => { state.user = u; } };

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+body{font-family:sans-serif;font-size:14px;color:#333;margin:0;padding:4px 8px 24px;line-height:1.6}
+h3{font-size:14px;margin:12px 0 4px}
+.note{font-size:12px;color:#777;margin:0 0 4px}
+textarea{width:100%;height:90px;box-sizing:border-box;font-size:12px}
+button{font-size:14px;padding:8px 16px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer}
+button.main{background:#1f7a45;border-color:#1f7a45;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.hidden{display:none}
+.error{color:#b00020;white-space:pre-wrap}
+.warn{color:#9a5b00}
+#summary{border:1px solid #ddd;border-radius:6px;padding:8px 12px;margin:12px 0}
+#summary ul{margin:4px 0;padding-left:20px;font-size:12px;max-height:130px;overflow:auto}
+</style>
+</head>
+<body>
+<div id="input-area">
+  <h3>売れ残り・出品中：競りナビの一覧を貼る</h3>
+  <p class="note">競りナビの「終了分」か「出品中」を開き、Ctrl+A（全部選択）→ Ctrl+C（コピー）して、下に貼り付けます。2ページ以上あるときは1ページずつ。</p>
+  <textarea id="paste" placeholder="ここに Ctrl+V"></textarea>
+  <h3>落札：注文データのCSVを選ぶ</h3>
+  <p class="note">「注文管理」→ 注文データの<b>商品系情報</b>のCSV。落札者の名前・住所が入るCSVは読み込みません。</p>
+  <input type="file" id="file" accept=".csv">
+</div>
+<div id="message"></div>
+<div id="summary" class="hidden"></div>
+<div>
+  <button id="apply" class="main hidden">この内容で台帳に反映する</button>
+  <button id="again" class="hidden">別のものを取り込む</button>
+</div>
+<script>
+// 貼った文字・CSVはこの画面の中だけで読み、台帳に要る値（番号・価格・日時）だけを送る。商品名も送らない
+var current = null; // {kind, records, notes, fingerprint}
+var busy = false;
+var KIND_LABEL = { closed: '終了分（売れ残り）', selling: '出品中', sold: '注文データ（落札）' };
+function $(id) { return document.getElementById(id); }
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+// ===== 読み取り =====
+// 競りナビの一覧をページごとコピーした文字。1件は「商品名／オークションID ○／管理番号 ○／価格…／初回出品／終了」の順に並ぶ。
+// 「オークションID」の後ろの空白は特殊な空白（nbsp）なので \s で受ける
+function parseList(text) {
+  var head = text.match(/競りナビ\s*-\s*(終了分|出品中|落札分|出品予約中)/);
+  if (!head) throw new Error('どの画面の一覧か分かりません。競りナビの「終了分」か「出品中」で、Ctrl+A でページ全体を選んでからコピーしてください。');
+  if (head[1] === '落札分') throw new Error('「落札分」の一覧は使いません。落札は、下の「注文データのCSV」で取り込んでください。');
+  if (head[1] === '出品予約中') throw new Error('「出品予約中」は取り込めません。「終了分」か「出品中」を開いてください。');
+  var kind = head[1] === '終了分' ? 'closed' : 'selling';
+  var re = /オークションID\s*([a-z]?\d{6,12})\s+管理番号[^\S\n]*(\S*)/g;
+  var found = [], m;
+  while ((m = re.exec(text))) found.push({ auctionId: m[1], mgmtNumber: m[2], start: m.index, end: re.lastIndex });
+  var expected = (text.match(/オークションID\s*[a-z]?\d{6,12}/g) || []).length;
+  if (!found.length) throw new Error('商品が1件も見つかりませんでした。一覧に商品が出ている状態でコピーしてください。');
+  if (expected !== found.length) throw new Error('読み取れない商品があります（' + expected + '件中 ' + found.length + '件だけ読めました）。画面の形が変わった可能性があるため止めました。');
+  var notes = [], records = [], noNumber = [];
+  found.forEach(function (f, i) {
+    var rec = { auctionId: f.auctionId, mgmtNumber: f.mgmtNumber };
+    if (kind === 'closed') {
+      var block = text.slice(f.end, i + 1 < found.length ? found[i + 1].start : text.length);
+      var dates = [], d, dre = /(\d{4})\s+(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/g;
+      while (dates.length < 2 && (d = dre.exec(block))) dates.push(d[1] + '-' + pad2(d[2]) + '-' + pad2(d[3]) + ' ' + pad2(d[4]) + ':' + d[5]);
+      if (dates.length < 2 || dates[0] > dates[1]) throw new Error('オークションID ' + f.auctionId + ' の出品日・終了日を読み取れません。画面の形が変わった可能性があるため止めました。');
+      rec.listedAt = dates[0]; rec.endAt = dates[1];
+    }
+    if (!f.mgmtNumber) noNumber.push(f.auctionId); else records.push(rec);
+  });
+  var c = text.match(/([\d,]+)\s*件中\s*([\d,]+)\s*[〜～~\-]\s*([\d,]+)\s*件/);
+  if (c) {
+    var num = function (s) { return Number(s.replace(/,/g, '')); };
+    var shown = num(c[3]) - num(c[2]) + 1;
+    if (shown !== found.length) throw new Error('画面には ' + shown + ' 件あるのに、' + found.length + ' 件しか読めませんでした。もう一度 Ctrl+A でコピーし直してください。');
+    if (num(c[1]) > shown) notes.push('全部で ' + c[1] + ' 件のうち ' + c[2] + '〜' + c[3] + ' 件目です。ほかのページも同じように取り込んでください。');
+  }
+  if (noNumber.length) notes.push('管理番号が空の商品が ' + noNumber.length + ' 件あり、飛ばしました（オークションID：' + noNumber.slice(0, 10).join('、') + '）。');
+  if (!records.length) throw new Error('管理番号のある商品がありませんでした。');
+  return { kind: kind, records: records, notes: notes };
+}
+
+function parseCsvRows(text) {
+  var rows = [], row = [], cell = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (q) throw new Error('CSVが途中で切れています。もう一度ダウンロードしてください。');
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
+}
+// 列の名前はストア側で変えられるため、既定の名前と日本語の名前のどちらでも受ける
+var CSV_FIELDS = {
+  itemId: ['ItemId', '商品コード'], title: ['Title', '商品名'], price: ['UnitPrice', '単価', '商品単価', '落札額'],
+  quantity: ['Quantity', '数量', '個数'], soldAt: ['OrderTime', '注文日時', '落札日時']
+};
+// 注文者・お届け先の列。1つでもあれば読み込まない（必要ない個人情報を扱わない）
+var PERSONAL = /^(Ship|Bill|Buyer|Gift)[A-Za-z]*(Name|Kana|Address|Prefecture|City|Zip|Phone|Mail|Section)|MailAddress|氏名|名前|住所|電話|メール|郵便番号|お届け先|落札者|購入者/i;
+function parseOrders(text) {
+  var rows = parseCsvRows(text.replace(/^\uFEFF/, ''));
+  if (rows.length < 2) throw new Error('CSVに注文がありません。');
+  var header = rows[0].map(function (h) { return h.trim(); });
+  var personal = header.filter(function (h) { return PERSONAL.test(h); });
+  if (personal.length) throw new Error('落札者の情報の列（' + personal.slice(0, 3).join('、') + '）が入っているため、読み込みませんでした。「商品系情報」で、この列を外したCSVを使ってください。');
+  var col = {};
+  Object.keys(CSV_FIELDS).forEach(function (k) {
+    var hit = header.map(function (h, i) { return CSV_FIELDS[k].indexOf(h) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (hit.length > 1) throw new Error('「' + CSV_FIELDS[k].join('／') + '」にあたる列が2つ以上あります。');
+    col[k] = hit.length ? hit[0] : -1;
+  });
+  ['itemId', 'title', 'price', 'quantity'].forEach(function (k) {
+    if (col[k] < 0) throw new Error('「' + CSV_FIELDS[k][0] + '（' + CSV_FIELDS[k][1] + '）」の列がありません。注文データの「商品系情報」のCSVか確かめてください。');
+  });
+  var records = [], other = 0;
+  rows.slice(1).forEach(function (r, i) {
+    var id = (r[col.itemId] || '').trim().match(/^AUCTION[-_]?([a-z]?\d{6,12})$/i);
+    if (!id) { other++; return; }
+    var numOf = function (k) {
+      var v = (r[col[k]] || '').replace(/[,\s円]/g, '').replace(/\.0+$/, '');
+      if (!/^\d{1,9}$/.test(v)) throw new Error((i + 2) + '行目の「' + header[col[k]] + '」が数字ではありません。');
+      return String(Number(v));
+    };
+    var d = col.soldAt < 0 ? null : (r[col.soldAt] || '').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?/);
+    // 商品名そのものは送らず、末尾の番号（管理番号）だけを使う
+    var words = (r[col.title] || '').normalize('NFKC').trim().split(/\s+/);
+    var last = words[words.length - 1];
+    records.push({ auctionId: id[1].toLowerCase(), titleNo: /\d{4,}/.test(last) && last.length <= 20 ? last : '', price: numOf('price'), quantity: numOf('quantity'),
+      soldAt: d ? d[1] + '-' + pad2(d[2]) + '-' + pad2(d[3]) + (d[4] ? ' ' + pad2(d[4]) + ':' + d[5] : '') : '' });
+  });
+  if (!records.length) throw new Error('オークションの商品（商品コードが AUCTION で始まるもの）がありませんでした。');
+  var notes = [];
+  if (other) notes.push('オークション以外の商品が ' + other + ' 件あり、飛ばしました。');
+  if (records.some(function (r) { return !r.soldAt; })) notes.push('CSVに注文日時が無いため、終了日には取り込んだ日を入れます。');
+  return { kind: 'sold', records: records, notes: notes };
+}
+// ストアクリエイターProのCSVは Shift_JIS のことが多い。UTF-8 として正しく読めなければ Shift_JIS で読む
+function decodeCsv(buffer) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+  catch (e) { return new TextDecoder('shift_jis').decode(buffer); }
+}
+
+// ===== 画面 =====
+function call(name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (ok, ng) {
+    var run = google.script.run.withSuccessHandler(ok).withFailureHandler(ng);
+    run[name].apply(run, args);
+  });
+}
+function message(text, cls) { var e = $('message'); e.textContent = text; e.className = cls || ''; }
+function setBusy(on) { busy = on; ['apply', 'again', 'paste', 'file'].forEach(function (id) { $(id).disabled = on; }); }
+function line(parent, tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; }
+function listOf(parent, items) {
+  var ul = document.createElement('ul');
+  items.slice(0, 100).forEach(function (t) { line(ul, 'li', t); });
+  if (items.length > 100) line(ul, 'li', 'ほか ' + (items.length - 100) + ' 件');
+  parent.appendChild(ul);
+}
+function showPreview(p) {
+  current.fingerprint = p.fingerprint;
+  var box = $('summary'); box.textContent = '';
+  line(box, 'b', KIND_LABEL[current.kind] + '：' + current.records.length + ' 件を読みました');
+  current.notes.forEach(function (n) { line(box, 'div', n, 'warn'); });
+  var groups = {};
+  p.changes.forEach(function (c) { (groups[c.to] = groups[c.to] || []).push(c.mgmtNumber + '（' + c.from + ' → ' + c.to + (c.soldPrice ? '・' + Number(c.soldPrice).toLocaleString('ja-JP') + '円' : '') + '）'); });
+  Object.keys(groups).forEach(function (to) { line(box, 'div', '「' + to + '」にする：' + groups[to].length + ' 件'); listOf(box, groups[to]); });
+  if (p.confirm.length) { line(box, 'div', '確認が必要（変えません）：' + p.confirm.length + ' 件', 'warn'); listOf(box, p.confirm.map(function (c) { return c.mgmtNumber + '：' + c.reason; })); }
+  if (p.unknown.length) { line(box, 'div', '台帳に無い（何もしません）：' + p.unknown.length + ' 件'); listOf(box, p.unknown); }
+  if (p.same) line(box, 'div', '変わらない（取り込み済み・前の出品の記録）：' + p.same + ' 件');
+  if (!p.changes.length) line(box, 'div', '台帳で変わるところはありません。');
+  box.classList.remove('hidden');
+  $('input-area').classList.add('hidden');
+  $('apply').classList.toggle('hidden', !p.changes.length);
+  $('again').classList.remove('hidden');
+}
+async function preview(read) {
+  if (busy) return;
+  setBusy(true); message('読み取っています…');
+  try {
+    current = await read();
+    showPreview(await call('resultsPreview', current.kind, current.records));
+    message('');
+  } catch (e) { current = null; message('⚠ ' + (e.message || e), 'error'); }
+  finally { setBusy(false); }
+}
+async function applyNow() {
+  if (busy || !current) return;
+  setBusy(true); message('台帳に書いています…');
+  try {
+    var res = await call('resultsApply', current.kind, current.records, current.fingerprint);
+    if (res.changed) { showPreview(res.preview); message('確認している間に台帳が変わったため、まだ反映していません。新しい内容を確かめて、もう一度押してください。', 'warn'); }
+    else { $('apply').classList.add('hidden'); message(res.count + ' 件を台帳に反映しました。'); current = null; }
+  } catch (e) { message('⚠ 反映できたか分かりません：' + (e.message || e) + '\n同じものをもう一度取り込んで確かめてください（二重に反映されることはありません）。', 'error'); $('apply').classList.add('hidden'); }
+  finally { setBusy(false); }
+}
+function startOver() {
+  current = null; $('paste').value = ''; $('file').value = ''; message('');
+  $('summary').classList.add('hidden'); $('apply').classList.add('hidden'); $('again').classList.add('hidden');
+  $('input-area').classList.remove('hidden');
+}
+$('paste').addEventListener('input', function () { var t = this.value; if (t.trim()) preview(async function () { return parseList(t); }); });
+$('file').addEventListener('change', function () { var f = this.files[0]; if (f) preview(async function () { return parseOrders(decodeCsv(await f.arrayBuffer())); }); });
+$('apply').addEventListener('click', applyNow);
+$('again').addEventListener('click', startOver);
+</script>
+</body>
+</html>

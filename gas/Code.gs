@@ -9,7 +9,7 @@
  * - setupMasterSheets：シートが無ければ作り、プログラムに入っている今の内容を書き込む（最初の1回）
  * - checkMasters：シートの書き方に誤りが無いか確かめる（メニューから）
  *
- * 商品台帳の読み書きは Ledger.gs。
+ * 商品台帳の読み書きと集計は Ledger.gs、出品結果の取り込みは Results.gs（画面は Import.html）。
  * Index.html と Defaults.gs は npm run build:gas で index.html から自動で作る。直接編集しないこと。
  */
 
@@ -73,6 +73,7 @@ function onOpen() {
     .addItem('マスタのシートを作る（最初の1回）', 'setupMasterSheets')
     .addItem('シートの書き方をチェック', 'checkMasters')
     .addItem('集計シートを作る（最初の1回）', 'setupSummarySheet')
+    .addItem('出品結果を取り込む', 'showImportDialog')
     .addToUi();
 }
 
