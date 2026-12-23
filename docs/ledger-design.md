@@ -1,7 +1,7 @@
 # 商品台帳・集計の設計案（CLAUDE.md 4-3 の3）
 
 - 作成：2026-12-16。同日アキヒロ合意（7. の3つはすべて「はい」）
-- 状態：**5. の手順1・2は作成済み**（`gas/Ledger.gs`、index.html の台帳モード、`tests/ledger.test.js`）。手順3（集計）も作成済み（`setupSummarySheet`。式は本物のスプレッドシートで未確認）
+- 状態：**5. の手順1・2は作成済み**（`gas/Ledger.gs`、index.html の台帳モード、`tests/ledger.test.js`）。手順3（集計）も作成済み（`setupSummarySheet`。式は 2026-12-23 に架空データの本物のスプレッドシートで確認済み）
 - 作るときに決めたこと：見立価格は**任意**（空欄は集計で0円）。2026-12-16 アキヒロ確認「任意のままでよい」
 - 前提：GAS版（`docs/gas-guide.md`）の上に作る。GitHub Pages版は今のまま（台帳なし）
 

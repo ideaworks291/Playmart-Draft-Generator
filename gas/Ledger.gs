@@ -282,8 +282,9 @@ function summaryFormulas_(mapRange) {
     total: wrap('select Col1, count(Col1), sum(Col3)' + where +
       " order by Col1 desc label Col1 '出品日', count(Col1) '出品数（全拠点）', sum(Col3) '見込み金額（全拠点）'", 'まだCSVを出した商品はありません'),
     // 右：拠点別（拠点ごとに「出品数」「見込み金額」の2列）。行の並びは左と同じ（同じまとめ方・同じ並び順）
-    byStore: wrap('select count(Col1), sum(Col3)' + where +
-      " pivot Col2 order by Col1 desc label count(Col1) '出品数', sum(Col3) '見込み金額'", '')
+    // 日付（Col1）も取り出す：並べ替えに使う列を select に入れないと QUERY がエラーになる（2026-12-23 本物のシートで確認）
+    byStore: wrap('select Col1, count(Col1), sum(Col3)' + where +
+      " pivot Col2 order by Col1 desc label Col1 '出品日', count(Col1) '出品数', sum(Col3) '見込み金額'", '')
   };
 }
 
@@ -300,8 +301,9 @@ function resultFormulas_(mapRange) {
   return {
     total: wrap('select Col1, sum(Col3), sum(Col4), sum(Col5)' + where +
       " order by Col1 desc label Col1 '終了日', sum(Col3) '落札件数（全拠点）', sum(Col4) '落札金額（全拠点）', sum(Col5) '未落札件数（全拠点）'", 'まだ落札・未落札の商品はありません'),
-    byStore: wrap('select sum(Col3), sum(Col4), sum(Col5)' + where +
-      " pivot Col2 order by Col1 desc label sum(Col3) '落札件数', sum(Col4) '落札金額', sum(Col5) '未落札件数'", '')
+    // 日付も取り出す理由は summaryFormulas_ と同じ（並べ替えに使う列は select に要る）
+    byStore: wrap('select Col1, sum(Col3), sum(Col4), sum(Col5)' + where +
+      " pivot Col2 order by Col1 desc label Col1 '終了日', sum(Col3) '落札件数', sum(Col4) '落札金額', sum(Col5) '未落札件数'", '')
   };
 }
 

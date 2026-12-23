@@ -316,6 +316,10 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     const tableRow = 5 + keys.length + 2;
     const total = sh.get(tableRow, 1), byStore = sh.get(tableRow, 5);
     check('C 左の表（日付・全拠点合計）と右の表（拠点別）の式が同じ行にある（エラーは隠さない）', /^=IF\(COUNTA\(.*QUERY\(/.test(total) && /^=IF\(COUNTA\(.*QUERY\(/.test(byStore) && /pivot Col2/.test(byStore));
+    // 並べ替えに使う列を select で取り出していないと、本物のシートで #VALUE! になる（2026-12-23 に実際に起きた）
+    const res = ss.getSheetByName('結果集計');
+    check('C 日付順に並べる式は、日付の列も取り出している（全部の表）',
+      [total, byStore, res.get(4, 1), res.get(4, 6)].every(f => /order by Col1 desc/.test(f) && /"select Col1, /.test(f)));
     // 台帳の1行目から列の位置を求め、式の参照と照らし合わせる
     const ledger = ss.getSheetByName('商品台帳');
     const letterOf = key => { for (let c = 1; c <= 40; c++) if (ledger.get(1, c) === key) return String.fromCharCode(64 + c); return '?'; };
