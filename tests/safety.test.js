@@ -21,6 +21,7 @@
 //      矛盾する動作・チェックだけの空欄（2026-12-24 追加）
 //  13. 2回目の点検で見つけた6件：コピーボタンの文字・JITBOX 2台の重量・切り替えで外れた項目・
 //      メモ2件の貼付・矛盾する動作の残り・リセット後の橙の注意（2026-12-24 追加）
+//  14. 寸法・サイズの小数点（「50.5」が505になる）・小さい直径のインチ（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -848,6 +849,68 @@ function generateValid(p, store) {
     // リセット後の橙の注意
     start('wind'); gen(); const had = !!warn(); p.w.resetAll();
     check(`${tag} リセットで前の商品の橙の注意が消える`, had && !warn() && p.hidden('gen-warning'), warn());
+    p.w.close();
+  }
+
+  // ===== 14. 寸法の小数点と小さい直径（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 寸法と直径`;
+    let copied = null;
+    p.d.execCommand = () => { copied = p.d.activeElement.value; return true; };
+    const start = (cat, carrier) => {
+      p.w.resetAll(); selCat(p, cat); setCarrier(p, carrier || p.g('STORE').defaultCarrier); if (!carrier || carrier === p.g('STORE').defaultCarrier) setSize(p);
+      if (cat === 'cymbal') p.$('#cymbal-diameter-input').value = '40';
+    };
+    const type = (el, v) => { el.value = v; el.dispatchEvent(new p.w.Event('input', { bubbles: true })); };
+    const gen = () => { p.w.generate(); return p.g('yahooHTML'); };
+    const stop = () => p.$('#out-yahoo').textContent;
+    const paste = m => { copied = null; p.$('#paste-input').value = m; p.w.parseAndCopy(); return p.$('#parse-result').textContent; };
+
+    const sets = [['normal-dim-', null, () => { p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims(); }], ['jitbox-', '直接引取のみ', () => {}]];
+    if (p.g('STORE').carriers.includes('JITBOX')) sets.push(['jitbox2-', 'JITBOX', () => { p.$('#jitbox-double-chk').checked = true; p.w.toggleJitboxDouble(); }]);
+    for (const [pre, carrier, prep] of sets) {
+      const ids = ['h', 'w', 'd'].map(k => p.$('#' + pre + k));
+      for (const v of ['50.5', '50,5', '５０．５', '50。5', '505.']) {
+        for (const i of [0, 1, 2]) {
+          start('audio', carrier); prep(); ids.forEach((el, j) => type(el, j === i ? v : '300'));
+          check(`${tag} ${pre}${'hwd'[i]}「${v}」は止める`, !gen() && stop().includes('小数点なし') && ids[i].style.backgroundColor === 'rgb(255, 240, 240)', stop().slice(0, 100));
+        }
+      }
+      type(ids[2], '505');
+      check(`${tag} ${pre}直せば通り、赤が消える`, (gen() || '').includes('H約300mm×W約300mm×D約505mm') && !ids[2].style.backgroundColor, stop().slice(0, 100));
+      const m = p.g('internalTextCompact');
+      check(`${tag} ${pre}③整数の寸法は今までどおり`, (paste(m), !!copied) && p.g('yahooHTML').includes('D約505mm'), p.$('#parse-result').textContent);
+      const msg = paste(m.replace('D約505mm', 'D約50.5mm'));
+      check(`${tag} ${pre}③「50.5mm」のメモはコピーを止める`, copied === null && msg.includes('50.5'), msg);
+      start('audio', carrier); prep(); type(ids[0], 'abc６０mm');
+      check(`${tag} ${pre}数字と小数点・カンマ以外は今までどおり消える`, ids[0].value === '60', ids[0].value);
+    }
+
+    // 西濃運輸の自由入力のサイズ
+    if (p.g('STORE').carriers.includes('西濃運輸')) {
+      start('audio', '西濃運輸'); type(p.$('#size-input'), '140.5');
+      check(`${tag} 西濃運輸のサイズ「140.5」は止める`, !gen() && stop().includes('140.5'), stop().slice(0, 100));
+      type(p.$('#size-input'), '140'); check(`${tag} 西濃運輸のサイズ「140」は通る`, !!gen(), stop().slice(0, 100));
+      p.$('#multi-chk').checked = true; p.w.toggleMulti(); type(p.$('.multi-size-input'), '14.5');
+      check(`${tag} 西濃運輸の個口サイズ「14.5」は止める`, !gen() && stop().includes('個口1') && stop().includes('14.5'), stop().slice(0, 100));
+      type(p.$('.multi-size-input'), '140'); check(`${tag} 西濃運輸の個口サイズ「140」は通る`, !!gen(), stop().slice(0, 100));
+    }
+
+    // 直径：実際に近いインチになる。15cm以上は今までと同じ
+    for (const [cat, list] of [['cymbal', [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]], ['drum', [6,8,10,12,13,14,15,16,18,20,22,24,26]]]) {
+      const dia = v => { start(cat); if (cat === 'drum') { p.$('#drum-diameter-chk').checked = true; p.w.toggleDrumDiameter(); } type(p.$(`#${cat}-diameter-input`), v); return gen() || ''; };
+      for (const [v, inch] of [['10', 4], ['11', 4], ['12', 5], ['12.7', 5], ['13.9', 5], ['14', 6], ['15', 6]]) {
+        const y = dia(v), prev = p.$(`#${cat}-diameter-preview`).textContent;
+        check(`${tag} ${cat} 直径${v}cm → ${inch}インチ`, y.includes(`【直径：${inch}インチ／${v}cm】`) && prev.includes(`${inch}インチ`), prev);
+      }
+      const near = cm => list.reduce((a, b) => Math.abs(b - cm / 2.54) < Math.abs(a - cm / 2.54) ? b : a);
+      const f = p.w[cat === 'cymbal' ? 'nearestCymbalInch' : 'nearestDrumInch'], diff = [];
+      for (let c = 140; c <= 700; c++) if (f(c / 10) !== near(c / 10)) diff.push(c / 10);
+      check(`${tag} ${cat} 14cm以上のインチは変わらない`, !diff.length, diff.join('、'));
+      dia('10'); const m = p.g('internalTextCompact');
+      paste(m.replace('4インチ', '6インチ'));
+      check(`${tag} ${cat} 前の版の「6インチ／10cm」のメモも③で4インチになる`, !!copied && copied.includes('4インチ／10cm') && !copied.includes('6インチ'), p.$('#parse-result').textContent);
+    }
     p.w.close();
   }
 
