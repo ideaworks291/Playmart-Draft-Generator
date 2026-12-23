@@ -190,6 +190,10 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     check('B Pages版：見立価格の欄は出ない', !visible(pages.d, 'estimate-price-area'));
     check('B Pages版：登録者の列・読み直しボタンは出ない、全消去は出る',
       !visible(pages.d, 'confirmed-col-by') && !visible(pages.d, 'ledger-refresh-btn') && visible(pages.d, 'confirmed-clear-btn'));
+    // カードごと隠れていないかも見る（中の部品だけ見ると、画面に出ていないことに気づけない。2026-12-23 に実際に起きた）
+    const cardShown = (p, id) => p.w.getComputedStyle(p.d.getElementById(id)).display !== 'none';
+    check('B Pages版：CSV連携は一時停止のまま（出品情報・確定リストのカードを出さない）',
+      !cardShown(pages, 'yahoo-listing-card') && !cardShown(pages, 'confirmed-list-container'));
     pages.w.close();
 
     const g = createGas();
@@ -197,6 +201,7 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     const tanaka = await openLedgerPage(g, { user: 'tanaka@example.test' });
     check('B GAS版：台帳の画面部品が出る（見立価格・登録者の列・読み直し）、全消去は出ない',
       visible(tanaka.d, 'estimate-price-area') && visible(tanaka.d, 'confirmed-col-by') && visible(tanaka.d, 'ledger-refresh-btn') && !visible(tanaka.d, 'confirmed-clear-btn'));
+    check('B GAS版：出品情報（管理番号・タイトル）と確定リストのカードが画面に出る', cardShown(tanaka, 'yahoo-listing-card') && cardShown(tanaka, 'confirmed-list-container'));
     check('B GAS版：開くと台帳を読む', tanaka.calls.some(c => c.name === 'ledgerList' && c.args[0] === 'sachiura') && /台帳から読み込みました/.test(tanaka.d.getElementById('ledger-status').textContent));
     check('B GAS版：ページの読み込みでエラーなし', tanaka.errors.length === 0, tanaka.errors.join(' / '));
 

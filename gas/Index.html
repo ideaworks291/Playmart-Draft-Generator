@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.23-ledger-memofix5</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.23-ledger-csvui</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -1284,6 +1284,8 @@ let violinType = 'violin'; // バイオリンカテゴリ限定：'violin'/'viol
 // 隠しているだけなので、いつでも安全に元に戻せる。
 // なお、写真編集ツール(index_mgmt.html)側にも同名のフラグがあり、CSV連携を再開する
 // 際は両方をtrueに戻す必要がある。
+// GAS版（商品台帳あり）は、このフラグが false でも2つのカードを出す（台帳への登録に要るため。下の
+// 「関連するUIカードを隠す」の所）。自社記録メモの形はこのフラグだけで決まり、GAS版でも変わらない。
 const CSV_INTEGRATION_ENABLED = false;
 
 let currentPattern = 'A';
@@ -3609,7 +3611,8 @@ watchUnsavedInput();
 
 // CSV連携機能の一時停止中は、関連するUIカードを隠す。
 // (要素自体はDOMに残しているので、フラグをtrueに戻せばそのまま復活する)
-if(!CSV_INTEGRATION_ENABLED){
+// GAS版では隠さない：管理番号の欄と「リストに追加」が無いと、商品台帳に1件も登録できないため（2026-12-23 本物のGASで判明）
+if(!CSV_INTEGRATION_ENABLED && !LEDGER_ENABLED){
   const listingCard = document.getElementById('yahoo-listing-card');
   if(listingCard) listingCard.style.display = 'none';
   const confirmedContainer = document.getElementById('confirmed-list-container');

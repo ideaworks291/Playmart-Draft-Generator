@@ -1,6 +1,6 @@
 # 出品後の管理の設計案（CLAUDE.md 4-3 の4）
 
-- 作成：2026-12-23。同日、競りナビの画面とマニュアルを見て取り込み方を変更。アキヒロ了承（「はい、作って」）。**作成済み**（`gas/Results.gs`・`gas/Import.html`・`tests/results.test.js`）。本物のGASでは未確認
+- 作成：2026-12-23。同日、競りナビの画面とマニュアルを見て取り込み方を変更。アキヒロ了承（「はい、作って」）。**作成済み**（`gas/Results.gs`・`gas/Import.html`・`tests/results.test.js`）。2026-12-23 本物のGASで「終了分」の取り込みを架空データで確認済み
 - 前提：GAS版の商品台帳（`docs/ledger-design.md`）の上に作る。GitHub Pages版には付けない
 
 ---
