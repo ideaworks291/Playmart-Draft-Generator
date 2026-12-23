@@ -136,7 +136,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix3</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix4</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -2439,7 +2439,17 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 // 重量が1つの数字として読めるか。parseFloat だけだと「2.4.5」を 2.4 と読んで通し、「約2.4.5kg」と出していた
 function isPlainWeight(v) { return /^(\d+\.?\d*|\.\d+)$/.test(v.replace(/[^0-9.\-]/g, '')); }
 
+// 入力不備の赤い枠を消す。赤は「今止まっている欄」だけに出す（打ち直したとき・生成し直すとき・リセットのとき）。
+// 赤くしていない欄には触らない（枠の色を直接書いてある欄があるため、背景の色で見分ける）
+function clearFieldError(el) {
+  if(!el || !el.style || el.style.backgroundColor !== 'rgb(255, 240, 240)') return; // #fff0f0
+  el.style.borderColor = ''; el.style.background = '';
+}
+function clearAllFieldErrors() { document.querySelectorAll('input, select').forEach(clearFieldError); }
+['input', 'change'].forEach(type => document.addEventListener(type, e => clearFieldError(e.target), true));
+
 function generate() {
+  clearAllFieldErrors();
   ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input'].forEach(id => {
     const el = document.getElementById(id);
     if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
@@ -3181,6 +3191,7 @@ function confirmReset() {
   return confirm('まだコピーしていない入力があります。消して次の商品へ進みますか？');
 }
 function resetAll() {
+  clearAllFieldErrors();
   // カテゴリは保持（連続で同じカテゴリを扱うことが多いため）
   document.querySelectorAll('#rank-main .btn, .btn-rare').forEach(b=>b.classList.remove('active'));
   document.querySelector('.rank-' + DEFAULT_RANK).classList.add('active');

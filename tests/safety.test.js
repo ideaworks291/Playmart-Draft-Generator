@@ -620,6 +620,31 @@ function generateValid(p, store) {
     ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
     check(`${tag} 直接引取のみの重量「85.5.1」も止め、「150」は通る`, !weigh('85.5.1', 'jitbox-weight') && !!weigh('150', 'jitbox-weight'), p.$('#out-yahoo').textContent.slice(0, 80));
 
+    // 赤い枠は、打ち直す・直して生成する・リセットする のどれでも消える（前は重量などで残っていた）
+    const redCases = [
+      ['重量', 'audio', null, () => { p.$('#weight-chk').checked = true; }, 'weight-input', '2.4.5', '2.4'],
+      ['直接引取の重量', 'audio', '直接引取のみ', () => { ['h', 'w', 'd'].forEach(k => { p.$('#jitbox-' + k).value = '500'; }); p.$('#jitbox-weight-chk').checked = true; }, 'jitbox-weight-input', '8.5.1', '85'],
+      ['三辺', 'audio', null, () => { p.$('#normal-dims-chk').checked = true; p.$('#normal-dim-h').value = p.$('#normal-dim-w').value = '500'; }, 'normal-dim-d', '', '500'],
+      ['サイズ', 'audio', null, () => {}, 'size-input', '', '140'],
+      ['シンバルの直径', 'cymbal', null, () => {}, 'cymbal-diameter-input', '5', '40'],
+    ];
+    if (p.g('STORE').showStringHeightField) redCases.push(['弦高', 'guitar', null, () => { p.$('#string-height-chk').checked = true; }, 'string-height-1-input', 'abc', '2.0']);
+    for (const [label, cat, carrier, prep, id, bad, good] of redCases) {
+      const isRed = () => p.$('#' + id).style.backgroundColor === 'rgb(255, 240, 240)';
+      const breakIt = () => { setCat(cat); if (carrier) setCarrier(p, carrier); prep(); p.$('#' + id).value = bad; p.w.generate(); return isRed(); };
+      const fix = {
+        打ち直す: () => { p.$('#' + id).value = good; p.$('#' + id).dispatchEvent(new p.w.Event('input', { bubbles: true })); },
+        直して生成する: () => { p.$('#' + id).value = good; p.w.generate(); return !!p.g('yahooHTML'); },
+        リセットする: () => { p.w.resetAll(); },
+      };
+      for (const [how, act] of Object.entries(fix)) {
+        const was = breakIt();
+        const ok = act();
+        check(`${tag} 赤い枠（${label}）：${how}と消える`, was && ok !== false && !isRed(), `赤くなった=${was} 生成=${ok}`);
+      }
+    }
+    p.w.resetAll();
+
     // 複数個口の空欄
     setCat('audio');
     p.$('#multi-chk').checked = true; p.w.toggleMulti();

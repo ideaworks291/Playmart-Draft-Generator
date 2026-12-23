@@ -38,7 +38,7 @@
 ## 3. 現状のツール
 
 ### 3-1. 出品下書きジェネレーター（統合版 `index.html`）
-- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.24-rankfix3。2026-12-16 に統合版を main へ反映。2026-12-18 に PR #1（ブランチ `fix/memo-paste-and-output`：③メモ貼付と公開文の不具合修正、入力の取りこぼし、付属品・複数個口の復元、西濃の個口サイズ・自由記入の注意・タグの並び、使いにくさ6件。`docs/progress.md`）を main へ合流（`b5df7dd`）。2026-12-24 に PR #3（ブランチ `fix/rank-and-memo-silent-loss`：ランク変更と③メモ貼付などで黙って変わる・抜ける5件）を main へ合流（`a78b862`）。同日に PR #5（ブランチ `fix/unknown-rank-and-weight`：③の知らないランクと、重量の打ち間違いを止める）を main へ合流（`d15f907`）、PR #7（ブランチ `fix/show-stop-reason-in-red`：①②で止まった理由を赤の太字で出す）を main へ合流（`8046a9e`）。統合前の旧版にはタグ `before-unify`）
+- 公開URL：https://ideaworks291.github.io/Playmart-Draft-Generator/ （v2026.12.24-rankfix4。2026-12-16 に統合版を main へ反映。2026-12-18 に PR #1（ブランチ `fix/memo-paste-and-output`：③メモ貼付と公開文の不具合修正、入力の取りこぼし、付属品・複数個口の復元、西濃の個口サイズ・自由記入の注意・タグの並び、使いにくさ6件。`docs/progress.md`）を main へ合流（`b5df7dd`）。2026-12-24 に PR #3（ブランチ `fix/rank-and-memo-silent-loss`：ランク変更と③メモ貼付などで黙って変わる・抜ける5件）を main へ合流（`a78b862`）。同日に PR #5（ブランチ `fix/unknown-rank-and-weight`：③の知らないランクと、重量の打ち間違いを止める）を main へ合流（`d15f907`）、PR #7（ブランチ `fix/show-stop-reason-in-red`：①②で止まった理由を赤の太字で出す）を main へ合流（`8046a9e`）、続けてブランチ `fix/clear-red-field-frame`（直した後も赤い枠が残るのを直す）を main へ合流。統合前の旧版にはタグ `before-unify`）
 - 2026-12 に通常版と幸浦版を1つに統合した（経緯・決定事項は `docs/progress.md`・`docs/wording-diff.md`）
 - 単体HTML。外部ライブラリは `encoding-japanese`（CSVのShift_JIS出力用、CDN読込）のみ
 - モード：① 動作確認モード ／ ② ヤフオク下書き（入力から）／ ③ ヤフオク下書き（メモ貼付）
