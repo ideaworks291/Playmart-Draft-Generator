@@ -208,6 +208,21 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     check('B 追加：台帳にメモ・カテゴリ・配送方法・開始価格・説明HTMLも残る', r2001.memo.startsWith('商品ランク：') && r2001.category === 'オーディオ'
       && r2001.carrier === 'ヤマト運輸' && r2001.startPrice === '3000' && r2001.description === tanaka.w.eval('yahooHTML'));
     check('B 追加：リストに出る（登録者つき）', tanaka.d.getElementById('confirmed-count').textContent === '1' && /tanaka/.test(tanaka.d.getElementById('confirmed-list-tbody').textContent));
+    // 「次の商品へ」の確認（v2026.12.18-memofix5）と台帳への保存の組み合わせ
+    const touch = p => p.d.getElementById('yahoo-title-input').dispatchEvent(new p.w.Event('input', { bubbles: true }));
+    const asks = p => { const n = p.confirms.length; p.w.confirmReset(); return p.confirms.length > n; };
+    fill(tanaka, '2001', 'テストアンプ 2001', '15000');
+    touch(tanaka);
+    check('B 次の商品へ：台帳に保存していない入力があれば確認する', asks(tanaka));
+    tanaka.w.addToConfirmedList();
+    check('B 次の商品へ：保存の結果を待っている間は確認する', asks(tanaka));
+    await flush();
+    check('B 次の商品へ：台帳に保存した後は確認しない', !asks(tanaka) && rowOf(g.ss, '2001').title === 'テストアンプ 2001');
+    touch(tanaka);
+    tanaka.w.addToConfirmedList();
+    touch(tanaka);
+    await flush();
+    check('B 次の商品へ：保存を待つ間に触った入力は「未コピー」のまま', asks(tanaka));
     tanaka.w.resetAll();
     check('B リセットで見立価格も空になる', tanaka.d.getElementById('estimate-price-input').value === '');
 
@@ -221,10 +236,12 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     const suzuki = await openLedgerPage(g, { user: 'suzuki@example.test', confirmAnswers: [false] });
     check('B 2人目：開くと1人目の追加分が見える（拠点の全員で共有）', suzuki.d.getElementById('confirmed-count').textContent === '1');
     fill(suzuki, '2001', '別の人が同じ番号', '');
+    touch(suzuki);
     suzuki.w.addToConfirmedList();
     await flush();
     check('B 2人目：同じ管理番号は、誰がいつ登録したかを見せて上書きするか聞く', /tanaka さんが .*登録済み/.test(suzuki.confirms[0] || '') && /上書きしますか/.test(suzuki.confirms[0] || ''), suzuki.confirms[0]);
     check('B 2人目：上書きしないと答えたら台帳は変わらない', rowOf(g.ss, '2001').title === 'テストアンプ 2001');
+    check('B 次の商品へ：上書きをやめたとき（保存していない）は確認する', asks(suzuki));
 
     // 同時に追加（別の番号）
     fill(tanaka, '2002', '同時A', '');
@@ -263,10 +280,12 @@ const visible = (d, id) => !d.getElementById(id).classList.contains('hidden');
     const sato = await openLedgerPage(g, { user: 'sato@example.test', offline: () => offline });
     check('B 通信エラー：開いたときに読めなければ知らせる', /台帳を読み込めませんでした/.test(sato.d.getElementById('ledger-status').textContent));
     fill(sato, '2004', '通信エラー中', '5000');
+    touch(sato);
     sato.w.addToConfirmedList();
     await flush();
     check('B 通信エラー：保存できなかったと知らせ、入力をブラウザに残して赤字で出す', sato.alerts.some(a => /保存できませんでした/.test(a))
       && visible(sato.d, 'ledger-pending') && sato.d.getElementById('ledger-pending-numbers').textContent === '2004' && !rowOf(g.ss, '2004'));
+    check('B 次の商品へ：通信エラーでもブラウザに残した商品は確認しない', !asks(sato));
     offline = false;
     await sato.w.ledgerResendPending();
     await flush();

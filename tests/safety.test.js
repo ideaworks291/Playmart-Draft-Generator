@@ -7,6 +7,14 @@
 //   3. 入力値の範囲チェック：範囲外・未入力は生成を止め、clearOutputsWithError で前の出力を残さない
 //   4. カテゴリを変えると外観・動作の自由記入が消える（同じカテゴリを押し直しても消えない）
 //   5. resetAll：何を入れた後でも、リセット後の生成結果が「開いた直後」と1文字も違わない
+//   6. ③メモ貼付と公開文の事故防止（2026-12-17 追加）：取りこぼしたらコピーしない・止まった理由を出す・
+//      読点入りの項目や場所2つの外装が往復で崩れない・二重文や「?mm」「約kg」を公開文に出さない
+//   7. 入力の取りこぼし（2026-12-18 追加）：知らないカテゴリ・自由記入の「|」「／」・全角数字とカンマ・
+//      動作が空の警告・コピーの失敗
+//   8. 付属品チェック（三線・三味線）と複数個口の三辺が③で戻る（2026-12-18 追加）
+//   9. 西濃運輸の個口サイズは数字だけ・自由記入の注意のツールチップ・見出しのタグの並び（2026-12-18 追加）
+//  10. 使いにくさ：コピー前だけリセットを確認・出音の矛盾の警告・押し直しや種別切替でチェックを残す・
+//      サイズのエラー文・「と見受けられます」・数字キーボード（2026-12-18 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -238,6 +246,249 @@ function generateValid(p, store) {
       check(`${tag} リセット後の生成が「開いた直後」と同じ（自社記録メモ）`, got.memo === want.memo, `\n      開いた直後：${want.memo.split('\n')[0]}\n      リセット後：${got.memo.split('\n')[0]}`);
       p.w.close();
     }
+  }
+
+  // ===== 6. ③メモ貼付と公開文の事故防止 =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copies = 0; p.w.copyToClipboard = () => { copies++; return true; };
+    const res = () => p.$('#parse-result');
+    const red = () => ['rgb(204, 0, 0)', '#c00'].includes(res().style.color);
+    const A = t => { const c = p.$$('.ach, .grp-b').find(c => c.value === t); c.checked = true; return c; };
+    const mk = (cat, f) => { p.w.resetAll(); selCat(p, cat); setSize(p); f && f(); p.w.generate(); return { memo: p.g('internalTextCompact'), html: p.g('yahooHTML') }; };
+    const paste = memo => { p.$('#paste-input').value = memo; const c0 = copies; p.w.parseAndCopy(); return { copied: copies > c0, kept: p.$('#paste-input').value === memo }; };
+
+    let g = mk('audio', () => { const c = A('擦りキズ'); p.w.toggleLocBtns(c); [...c.closest('.loc-row').querySelectorAll('.loc-btn')].slice(1, 3).forEach(b => p.w.toggleLoc(b)); });
+    let r = paste(g.memo);
+    check(`${tag} ③ 場所2つの外装が往復で同じ出品文になり、コピーされる`, r.copied && !red() && p.g('yahooHTML') === g.html, res().textContent);
+    check(`${tag} ③ 解析後も貼付欄にメモが残る`, r.kept);
+    g = mk('drum', () => { p.$$('.och').find(c => c.value.startsWith('ペダル')).checked = true; });
+    r = paste(g.memo);
+    check(`${tag} ③ 読点入りの動作文（ドラム）が往復で崩れない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
+    g = mk('guitar'); selCat(p, 'other'); r = paste(g.memo);
+    check(`${tag} ③ 直前に「その他」を選んでいても◆動作◆が消えない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
+    r = paste('商品ランク：A | カテゴリ：オーディオ | 状態：やや傷や汚れあり\n外装：謎のキズ | 外装自由記入：なし\n動作：出音確認済です。 | 動作自由記入：なし\nサイズ：ヤマト運輸140サイズ | 付属：写真の通り');
+    check(`${tag} ③ 復元できない項目があればコピーせず赤で知らせる`, !r.copied && red() && res().textContent.includes('謎のキズ'), res().textContent);
+    g = mk('guitar'); r = paste(g.memo.replace(/サイズ：/, 'サイズ：約150kg '));
+    check(`${tag} ③ 生成が止まったらコピーせず理由を出す`, !r.copied && red() && res().textContent.includes('生成できなかった'), res().textContent);
+
+    p.w.resetAll(); selCat(p, 'guitar'); p.$('input[name="guitar-type"][value="acoustic"]').checked = true; p.w.onGuitarTypeChange();
+    A('サドルに摩耗があります。'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：アコギの項目が「があります。があります。」にならない`, p.g('yahooHTML').includes('・★サドルに摩耗があります。<') && !p.g('yahooHTML').includes('があります。があります'));
+    p.w.resetAll(); selCat(p, 'tube'); A('外装に汚れ'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：「外装に外装に」にならない`, p.g('yahooHTML').includes('・★外装に汚れがあります。') && !p.g('yahooHTML').includes('外装に外装に'));
+    p.w.resetAll(); selCat(p, 'wind'); p.$('#kotchaku-chk').checked = true; p.$('#modori-chk').checked = true;
+    selCat(p, 'audio'); p.$('#no-sound-chk').checked = true; selCat(p, 'guitar'); setSize(p); p.w.generate();
+    check(`${tag} 公開文：カテゴリを変えると隠れた動作欄（固着・戻り・出音しない）が出ない`, !!p.g('yahooHTML') && !/固着|戻り|出音しませんでした/.test(p.g('yahooHTML')));
+    p.w.resetAll(); selCat(p, 'audio'); setSize(p); p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims(); p.$('#normal-dim-h').value = '300'; p.w.generate();
+    check(`${tag} 公開文：三辺が一部だけなら止める（「W約?mm」を出さない）`, p.g('yahooHTML') === '');
+    if (p.g('STORE').carriers.includes('JITBOX')) {
+      p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, 'JITBOX');
+      ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = 'abc'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量が数字でなければ止める（「約kg」を出さない）`, p.g('yahooHTML') === '');
+      p.$('#jitbox-weight-input').value = '8,5'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量のカンマは止める（「85」にしない）`, p.g('yahooHTML') === '');
+      p.$('#jitbox-weight-input').value = '８５'; p.w.generate();
+      check(`${tag} 入力：JITBOXの重量の全角数字は半角にして通す`, p.g('yahooHTML').includes('約85kg') && p.$('#jitbox-weight-input').value === '85');
+      p.$('#jitbox-weight-input').value = '120'; p.w.generate();
+      check(`${tag} 公開文：JITBOXの重量は100kg超でも通す`, p.g('yahooHTML').includes('約120kg'));
+    }
+    check(`${tag} 6. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 7. 入力の取りこぼし（2026-12-18 追加：改善案 10・12・16・21・24番） =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copyOk = true, copies = 0;
+    p.w.copyToClipboard = () => { copies++; return copyOk; };
+    const res = () => p.$('#parse-result');
+    const red = () => ['rgb(204, 0, 0)', '#c00'].includes(res().style.color);
+    const orange = () => ['rgb(204, 102, 0)', '#c60'].includes(res().style.color);
+    const mk = (cat, f) => { p.w.resetAll(); selCat(p, cat); setSize(p); f && f(); p.w.generate(); return { memo: p.g('internalTextCompact'), html: p.g('yahooHTML') }; };
+    const paste = memo => { p.$('#paste-input').value = memo; const c0 = copies; p.w.parseAndCopy(); return copies > c0; };
+
+    // 10：知らないカテゴリ名
+    let g = mk('audio');
+    let copied = paste(g.memo.replace('カテゴリ：オーディオ', 'カテゴリ：ハープ'));
+    check(`${tag} ③ 知らないカテゴリ名はギターにせず、赤で止める`, !copied && red() && res().textContent.includes('ハープ'), res().textContent);
+
+    // 21：自由記入の「|」「／」
+    g = mk('audio', () => {
+      const inp = p.$('.app-free-input'); inp.value = 'RCA|XLR端子に汚れ／ツマミにキズがあります。';
+    });
+    check(`${tag} 自由記入の「|」「／」はメモの区切りと別の字になる`, g.html.includes('RCA｜XLR端子に汚れ/ツマミにキズがあります。') && !/外装自由記入：[^\n]*\|/.test(g.memo));
+    copied = paste(g.memo);
+    check(`${tag} ③ 「|」「／」入りの自由記入が往復で崩れない`, copied && p.g('yahooHTML') === g.html, res().textContent);
+
+    // 12：全角数字・カンマ
+    p.w.resetAll(); selCat(p, 'audio'); setSize(p);
+    p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '２．４'; p.w.generate();
+    check(`${tag} 入力：重量の全角「２．４」は半角にして通す`, p.g('yahooHTML').includes('約2.4kg') && p.$('#weight-input').value === '2.4');
+    p.$('#weight-input').value = '2,4'; p.w.generate();
+    check(`${tag} 入力：重量の「2,4」は「24」にせず止める`, p.g('yahooHTML') === '');
+    if (p.g('STORE').showStringHeightField) {
+      p.w.resetAll(); selCat(p, 'guitar'); setSize(p);
+      p.$('#string-height-chk').checked = true; p.w.toggleStringHeight();
+      p.$('#string-height-1-input').value = '１．５'; p.w.generate();
+      check(`${tag} 入力：弦高の全角「１．５」は半角にして出す`, p.g('yahooHTML').includes('1弦 12フレット 約1.5mm'));
+      p.$('#string-height-1-input').value = '1,5'; p.w.generate();
+      check(`${tag} 入力：弦高の「1,5」は止める`, p.g('yahooHTML') === '');
+    }
+
+    // 16：動作が空
+    g = mk('wind');
+    check(`${tag} 動作の項目が無いと警告を出す（出力は変えない）`, !!g.html && !p.hidden('gen-warning') && p.$('#gen-warning').textContent.includes('動作'));
+    copied = paste(g.memo);
+    check(`${tag} ③ 動作が空のメモはコピーしつつ橙で知らせる`, copied && orange() && res().textContent.includes('◆動作◆'), res().textContent);
+    mk('audio');
+    check(`${tag} 動作の項目があれば警告は出ない`, p.hidden('gen-warning'));
+
+    // 24：コピーの失敗
+    g = mk('audio'); copyOk = false;
+    copied = paste(g.memo);
+    check(`${tag} ③ コピーに失敗したら赤で知らせる`, copied && red() && res().textContent.includes('コピーできませんでした'), res().textContent);
+    copyOk = true;
+
+    check(`${tag} 7. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 8. 付属品チェックと複数個口の三辺の復元（2026-12-18 追加：改善案 18・19番） =====
+  for (const store of STORES) for (const ranks of ['', '&ranks=new']) {
+    const p = await load(`?store=${store}${ranks}`);
+    const tag = `[${store}${ranks ? '・新ランク' : ''}]`;
+    let copies = 0; p.w.copyToClipboard = () => { copies++; return true; };
+    const res = () => p.$('#parse-result');
+    const roundTrip = () => {
+      p.w.generate();
+      const want = { html: p.g('yahooHTML'), memo: p.g('internalTextCompact') };
+      p.$('#paste-input').value = want.memo; const c0 = copies; p.w.parseAndCopy();
+      return { want, copied: copies > c0, same: p.g('yahooHTML') === want.html && p.g('internalTextCompact') === want.memo };
+    };
+
+    // 18：三線・三味線の付属品チェック＋自由記入
+    for (const type of ['shamisen', 'sanshin']) {
+      p.w.resetAll(); selCat(p, 'shamisen');
+      p.$(`input[name="shamisen-type"][value="${type}"]`).checked = true; p.w.onShamisenTypeChange();
+      setCarrier(p, p.g('STORE').defaultCarrier); setSize(p);
+      const opts = p.$$('.acc-cat-chk');
+      [0, 1, 4].forEach(i => { opts[i].checked = true; });
+      p.$('#acc-free').value = '譜面台、教本';
+      const r = roundTrip();
+      check(`${tag} ③ 付属品チェック（${type}）が往復で戻る`, r.copied && r.same && p.$$('.acc-cat-chk:checked').length === 3 && p.$('#acc-free').value === '譜面台、教本',
+        `${res().textContent}\n      元：${r.want.memo.split('\n').pop()}`);
+    }
+
+    // 19：複数個口＋三辺
+    p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, p.g('STORE').defaultCarrier);
+    p.$('#multi-chk').checked = true; p.w.toggleMulti();
+    const pick = (row, i) => { const el = row.querySelector('.multi-size-input'); const vals = el.tagName === 'SELECT' ? [...el.options].map(o => o.value).filter(Boolean) : ['140', '160']; el.value = vals[i]; return vals[i]; };
+    pick(p.$$('.multi-size-row')[0], 0);
+    p.w.addMultiGroupRow(); pick(p.$$('.multi-size-row')[1], 1);
+    p.$('#normal-dims-chk').checked = true; p.w.toggleNormalDims();
+    p.$('#normal-dim-h').value = '300'; p.$('#normal-dim-w').value = '200'; p.$('#normal-dim-d').value = '100';
+    let r = roundTrip();
+    check(`${tag} ③ 複数個口の三辺が往復で戻る`, r.copied && r.same && p.$('#normal-dim-h').value === '300', `${res().textContent}\n      元：${r.want.memo.split('\n').pop()}`);
+    if (p.$('.multi-size-input').tagName === 'SELECT') {
+      p.$('#paste-input').value = r.want.memo.replace(/サイズ：.*?\d+サイズ×/, m => m.replace(/\d+サイズ×$/, '999サイズ×'));
+      p.w.parsePastedMemo();
+      check(`${tag} ③ 選択肢に無い個口サイズは警告する`, res().textContent.includes('個口のサイズ「999サイズ」'), res().textContent);
+    }
+    check(`${tag} 8. のあいだにスクリプトのエラーが出ない`, p.errors.length === 0, p.errors.join(' / '));
+    p.w.close();
+  }
+
+  // ===== 9. 西濃運輸の個口サイズ・自由記入の注意・タグの並び（2026-12-18 追加：改善案 17・23・25番） =====
+  for (const store of STORES) {
+    const p = await load(`?store=${store}`);
+    const tag = `[${store}]`;
+    // 17：西濃運輸（使える拠点だけ）の複数個口のサイズ欄は数字だけ
+    if (p.g('STORE').carriers.includes('西濃運輸')) {
+      p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, '西濃運輸');
+      p.$('#multi-chk').checked = true; p.w.toggleMulti();
+      const el = p.$('.multi-size-row .multi-size-input');
+      el.value = 'ab１４０'; el.dispatchEvent(new p.w.Event('input'));
+      check(`${tag} 西濃運輸の個口サイズは数字だけになる（全角は半角に）`, el.tagName === 'INPUT' && el.value === '140', el.value);
+      const one = p.$('#size-input'); one.value = 'ｘ２００'; one.dispatchEvent(new p.w.Event('input'));
+      check(`${tag} 西濃運輸の単一サイズも全角を半角にする`, one.value === '200', one.value);
+    }
+    // 23：自由記入の欄にツールチップ（追加した行にも）
+    p.w.resetAll();
+    p.w.addFreeRow('app-free-list', 'app-free-input');
+    const tips = [...p.$$('.app-free-input'), ...p.$$('.op-free-input'), p.$('#acc-free')].map(i => i.title);
+    check(`${tag} 自由記入の欄に「<」などの注意のツールチップがある`, tips.length >= 4 && tips.every(t => t.includes('「<」') && t.includes('「&」')), tips.join(' | '));
+    // 25：見出し・注意文のタグの並び
+    for (const carrier of ['JITBOX', '直接引取のみ']) {
+      if (!p.g('STORE').carriers.includes(carrier)) continue;
+      p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, carrier);
+      ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.w.generate();
+      const h = p.g('yahooHTML');
+      check(`${tag} ${carrier}：「</FONT></B>」の並べ間違いが無い`, !!h && !h.includes('】の場合</FONT></B>') && !h.includes('負担となります。<BR></FONT></B>'), h ? '' : p.$('#out-yahoo').textContent);
+    }
+    p.w.close();
+  }
+
+  // ===== 10. 使いにくさの修正（2026-12-18 追加） =====
+  for (const store of STORES) {
+    const p = await load(`?store=${store}`);
+    const tag = `[${store}]`;
+    let asked = 0, answer = true;
+    p.w.confirm = () => { asked++; return answer; };
+    // jsdom ではクリップボードが使えないので、コピー成功のときと同じく「コピー済み」にするだけの代わりを置く
+    p.w.copyToClipboard = () => { p.w.eval('unsavedInput = false'); return true; };
+    const click = el => el.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    const nextBtn = p.$('.float-reset');
+
+    // 「次の商品へ」：コピーしていない入力があるときだけ確認
+    p.w.resetAll(); asked = 0;
+    click(nextBtn);
+    check(`${tag} 入力が無ければ「次の商品へ」で確認しない`, asked === 0);
+    click(p.$('.cat-btn[data-v="speaker"]'));
+    answer = false; click(nextBtn);
+    check(`${tag} コピーしていない入力があれば確認し、「キャンセル」なら消さない`, asked === 1 && p.g('currentCat') === 'speaker' && p.g('unsavedInput') === true);
+    setSize(p); p.w.generate(); p.w.copyToClipboard(p.g('yahooHTML'), 'btn-yahoo');
+    asked = 0; answer = true; click(nextBtn);
+    check(`${tag} コピーした後は確認しないで消える`, asked === 0 && p.g('unsavedInput') === false);
+
+    // 出音の矛盾（部位なしのときだけ警告）
+    p.w.resetAll(); selCat(p, 'audio'); selRank(p, 'G'); setSize(p);
+    p.$$('.op-base-chk').forEach(c => { c.checked = c.value === '出音確認済です。' || c.value === '出音しませんでした。'; });
+    p.w.generate();
+    check(`${tag} 「出音確認済」と「出音しませんでした」が両方なら警告`, !!p.g('yahooHTML') && p.$('#gen-warning').textContent.includes('出音確認済'));
+    p.$$('.op-base-chk').forEach(c => { c.checked = c.value === '出音確認済です。'; });
+    p.$('#no-sound-chk').checked = true; p.w.toggleNoSound(); p.$('#no-sound-part').value = '右チャンネル'; p.w.generate();
+    check(`${tag} 部位付きの「出音しませんでした」なら警告しない`, !p.$('#gen-warning').textContent.includes('出音確認済'));
+
+    // 同じカテゴリの押し直し・種別の切替でチェックが残る
+    p.w.resetAll(); selCat(p, 'guitar');
+    p.$('input[name="guitar-type"][value="acoustic"]').checked = true; p.w.onGuitarTypeChange();
+    const keep = p.$$('.ach')[0]; keep.checked = true;
+    selCat(p, 'guitar');
+    check(`${tag} 同じカテゴリを押し直してもチェックと種別が残る`, keep.isConnected && keep.checked && p.g('guitarType') === 'acoustic');
+    const v = keep.value;
+    p.$('input[name="guitar-type"][value="electric"]').checked = true; p.w.onGuitarTypeChange();
+    const after = p.$$('.ach').find(c => c.value === v);
+    check(`${tag} 種別を切り替えても同じ項目のチェックは残る`, !after || after.checked, v);
+
+    // プルダウンのときのサイズのエラー文
+    p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, p.g('STORE').defaultCarrier); p.$('#size-input').value = ''; p.w.generate();
+    const sizeMsg = p.$('#out-yahoo').textContent;
+    check(`${tag} サイズ未選択のエラー文が欄の形に合う`, p.$('#size-input').tagName === 'SELECT' ? sizeMsg.includes('選んで') : sizeMsg.includes('入力して'), sizeMsg);
+
+    // 自由記入の言い換え
+    check(`${tag} 「〜と見受けられます」は言い換えない`, p.w.normalizeFreeText('使用に問題ないと見受けられます') === '使用に問題ないと見受けられます'
+      && p.w.normalizeFreeText('傷が見受けられます') === '傷があります' && p.w.normalizeFreeText('劣化しているように見られます') === '劣化しているように見られます');
+
+    // 数字キーボード
+    const numIds = ['size-input', 'weight-input', 'normal-dim-h', 'jitbox-h', 'jitbox-weight-input', 'cymbal-diameter-input'];
+    check(`${tag} 数値の欄に inputmode が付いている`, numIds.filter(id => p.$('#' + id).tagName === 'INPUT').every(id => ['numeric', 'decimal'].includes(p.$('#' + id).inputMode || p.$('#' + id).getAttribute('inputmode'))),
+      numIds.map(id => `${id}=${p.$('#' + id).getAttribute('inputmode')}`).join(' '));
+    p.w.close();
   }
 
   console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);
