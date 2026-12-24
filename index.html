@@ -21,6 +21,13 @@ header h1{font-size:15px;font-weight:500;letter-spacing:.05em;position:absolute;
 header span{font-size:11px;opacity:.7;margin-left:auto}
 .btn-reset{padding:5px 14px;border:1px solid rgba(255,255,255,.5);border-radius:6px;background:transparent;color:#fff;font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s}
 .btn-reset:hover{background:rgba(255,255,255,.15)}
+/* 幅が狭いと、中央に固定した見出しが店名とリセットボタンに重なるので、横に並べる */
+@media(max-width:720px){
+  header{padding:10px 12px}
+  header h1{position:static;transform:none;flex:1;min-width:0;font-size:13px;letter-spacing:0;white-space:normal}
+  header span{margin-left:0;white-space:nowrap}
+  header .btn-reset{padding:5px 10px;white-space:nowrap;flex-shrink:0}
+}
 .container{max-width:900px;margin:0 auto;padding:16px}
 .card{background:#fff;border-radius:8px;border:0.5px solid #ddd;padding:16px;margin-bottom:12px}
 .card-title{font-size:12px;font-weight:500;color:#951327;margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em}
@@ -136,7 +143,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix8</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix9</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -295,21 +302,21 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
   </div>
   <div id="op-section">
     <div class="sub-title">基本</div>
-    <div class="radio-group" id="op-base" onchange="onOpBaseChange()"></div>
+    <div class="radio-group" id="op-base" onchange="onOpBaseChange(event)"></div>
     <div id="op-base-note" class="hidden" style="font-size:12px;color:#c00;margin-top:6px"></div>
-    <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px" id="kotchaku-area">
+    <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px" id="kotchaku-area" onchange="leaveNoOp(event)">
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
         <input type="checkbox" id="no-kotchaku-chk"> 固着はありません。
       </label>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap">
         <input type="checkbox" id="modori-chk" onchange="toggleModori(this)">
         <input type="text" id="modori-part" placeholder="部位（例：3番キィ）空欄可" style="width:160px;padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit" disabled>
-        <span>の戻りがやや悪くなっています。</span>
+        <span style="white-space:normal">の戻りがやや悪くなっています。</span>
       </label>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap">
         <input type="checkbox" id="kotchaku-chk" onchange="toggleKotchaku(this)">
         <input type="text" id="kotchaku-part" placeholder="部位（例：3番キィ）空欄可" style="width:160px;padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit" disabled>
-        <span>に固着があります。</span>
+        <span style="white-space:normal">に固着があります。</span>
       </label>
     </div>
     <div class="sub-section">
@@ -968,7 +975,7 @@ const OP_OPTS = {
   tube:['ゲッターに白濁が見られます。'],
   cymbal:[],
   other:[],
-  keyboard:['鍵盤の戻りが悪い鍵盤があります。'],
+  keyboard:['戻りが悪い鍵盤があります。'],
   drum:['ペダルの動きが渋い、または戻りが悪くなっています。','スタンドにぐらつきがあります。','テンションボルトが固着して回りません。'],
   effector:['LEDが点灯しません。','フットスイッチが正常に切り替わりません。','ジャックの接触不良によりノイズが出ます。','電池での動作ができません。','電池ボックスが破損しています。','電池ボックスに劣化または腐食があります。'],
   percussion:[],
@@ -1525,7 +1532,16 @@ function setOpBaseLost(lost) {
   note.textContent = lost.length ? `⚠ 変更前の「${lost.join('」「')}」を引き継げませんでした。動作を選び直してください。` : '';
   note.classList.toggle('hidden', !lost.length);
 }
-function onOpBaseChange() { opBaseTouched = true; setOpBaseLost([]); }
+function onOpBaseChange(e) { leaveNoOp(e); opBaseTouched = true; setOpBaseLost([]); }
+// 「動確不要品」のまま動作を選んだら、動確不要品を外す。前は薄く見えるだけで選べてしまい、選んだ動作が出品文に出ていなかった
+// （打楽器・その他は最初から動確不要品）。最初から付いていた項目を押したときは、外さずに選んだ扱いにする
+function leaveNoOp(e) {
+  const toggle = document.getElementById('op-toggle');
+  if(!e || !toggle.checked) return;
+  if(e.target.classList.contains('op-base-chk')) e.target.checked = true;
+  toggle.checked = false;
+  toggleOpSection();
+}
 function restoreOpBase(st) {
   const bases = [...document.querySelectorAll('.op-base-chk')];
   const hits = st.base.map(v => bases.find(b => b.value === v) || bases.find(b => b.value === OP_BASE_ALIAS[v]));
@@ -2290,6 +2306,9 @@ function toHalfNum(s) {
 // 前は捨てていたので「50.5」が「505」になり、10倍の寸法で出品文に出ていた
 function digitsAndMarks(s) { return toHalfNum(s).replace(/[^0-9.,、。]/g, ''); }
 
+// 自由記入が「なし」だけなら、書いていないのと同じに扱う（「・★なし」と出さない。メモでは「なし」が空欄の印でもある）
+function isNoneText(s) { return /^(なし|無し)。?$/.test(s); }
+
 function normalizeFreeText(text) {
   if (!text) return text;
   const rules = [
@@ -2501,7 +2520,7 @@ function generate() {
   const yahooTitleInput = document.getElementById('yahoo-title-input').value.trim();
   const yahooState = CONDITION_TO_YAHOO_STATE[condition] || condition;
   const appItems = getChecked('ach');
-  const appFrees = [...document.querySelectorAll('.app-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(Boolean);
+  const appFrees = [...document.querySelectorAll('.app-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(t => t && !isNoneText(t));
   // 弦高（ギターカテゴリ・店舗設定で有効な場合のみ）：チェックが入っていて値がある場合、外装の自由記入として追加
   if(cat === 'guitar' && STORE.showStringHeightField && document.getElementById('string-height-chk').checked) {
     for (const [id, label] of [['string-height-1-input','弦高（1弦）'], ['string-height-low-input','弦高（最低音弦）']]) {
@@ -2527,7 +2546,7 @@ function generate() {
   const opToggle = !document.getElementById('op-toggle').checked;
   const opBase = opToggle ? [...document.querySelectorAll('.op-base-chk:checked')].map(c=>c.value) : [];
   const opItems = opToggle ? getChecked('och') : [];
-  const opFrees = opToggle ? [...document.querySelectorAll('.op-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(Boolean) : [];
+  const opFrees = opToggle ? [...document.querySelectorAll('.op-free-input')].map(i=>normalizeFreeText(i.value.trim())).filter(t => t && !isNoneText(t)) : [];
   const noSoundChk = opToggle && document.getElementById('no-sound-chk').checked;
   const carrier = document.querySelector('input[name=carrier]:checked').value;
   const cymbalDiameterVal = document.getElementById('cymbal-diameter-input').value.trim();
@@ -2676,7 +2695,8 @@ function generate() {
   const multiChk = document.getElementById('multi-chk').checked;
   const multiVal = buildMultiSizeText();
   const accPhoto = document.getElementById('acc-photo').checked;
-  const accFree = document.getElementById('acc-free').value.trim().replace(/\|/g, '｜');
+  const accFreeRaw = document.getElementById('acc-free').value.trim().replace(/\|/g, '｜');
+  const accFree = isNoneText(accFreeRaw) ? '' : accFreeRaw;
 
   const isGJ = ['G','J'].includes(rank);
   const rankInfo = RANK_INFO[rank];
@@ -2769,6 +2789,15 @@ function generate() {
      [/^SACD動作確認済/, /^SACDは(再生できません|動作未確認)/], [/^SACDは再生できません/, /^SACDは動作未確認/]].forEach(([a, b]) => {
       if(has(a) && has(b)) lastGenWarnings.push(`動作の「${has(a)}」と「${has(b)}」が両方付いています。どちらか一方にしてください`);
     });
+  }
+  {
+    // 音を出せないはずの不具合があるのに、最初から付いている「確認済」が残っている
+    const ok = opBase.find(o => /^(出音|音出し)確認済/.test(o));
+    const cannot = [...opItems, ...getChecked('grp-b')].filter(t => ({
+      shamisen: ['糸が欠品しています。', '駒が欠品しています。', '表面に破れがあります。', '裏面に破れがあります。'],
+      violin: ['魂柱が倒れています。'],
+    }[cat] || []).includes(t));
+    if(ok && cannot.length) lastGenWarnings.push(`「${cannot.join('」「')}」が付いていますが、動作は「${ok}」になっています。合っているか確認してください`);
   }
   if(chkLostLabels().length) lastGenWarnings.push(`ランクや種別を変えたため「${chkLostLabels().join('」「')}」が外れています。必要なら自由記入に書いてください`);
   if(noKotchakuChk && kotchakuLine) lastGenWarnings.push('「固着はありません」と「固着があります」が両方付いています。どちらか一方にしてください');
@@ -3772,7 +3801,7 @@ function parsePastedMemo() {
   toggleOpSection();
 
   // 動作復元：文言そのまま比較
-  const opRaw = (data['動作']||'').trim();
+  const opRaw = (data['動作']||'').trim().replace('鍵盤の戻りが悪い鍵盤があります。', '戻りが悪い鍵盤があります。'); // rankfix8 までの文言
   let opMatched = 0, opTotal = 0;
   const opUnmatched = []; // 復元できなかった動作の項目
   // メモに動作の行があるなら、ランクC/Dの既定チェックを外してから復元する。
@@ -4087,8 +4116,11 @@ function parsePastedMemo() {
 
   // 付属復元
   const accRaw = (data['付属']||'').trim();
-  document.getElementById('acc-photo').checked = accRaw.includes('写真の通り');
-  const accExtra = accRaw.replace('写真の通り','').replace(/^、|、$/g,'').trim();
+  // 「写真の通り」のチェックは、メモでは必ず最後に付く。前は途中の文字も消していたので、
+  // 自由記入の「写真の通りです」が「です」になっていた。手書きのメモのために先頭に付いた形も読む
+  const accPhotoM = accRaw.match(/^(?:(.*)、)?写真の通り$/) || accRaw.match(/^写真の通り、(.*)$/);
+  document.getElementById('acc-photo').checked = !!accPhotoM;
+  const accExtra = (accPhotoM ? accPhotoM[1] || '' : accRaw).trim();
   if(accExtra && accExtra !== 'なし') {
     // メモは「チェックした付属品（選択肢の順）、自由記入、写真の通り」の順。
     // 先頭から選択肢と一致する物だけをチェックに戻し、残りは自由記入に戻す（改善案18番。前は全部自由記入に入り、
