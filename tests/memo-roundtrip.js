@@ -96,6 +96,11 @@ function firstDiff(a, b) {
       for (const [kind, memo, checkMemo] of sources) {
         const label = `${name}/${c}（${kind}）`;
         const r = await pasteAndGenerate(query, memo);
+        // 印の無いA/Bのメモは現行の体系として読むので、新体系の画面では止まるのが正しい（2026-12-24〜）
+        if (!checkMemo && name === 'sachiura-newrank' && ['rank-A', 'rank-B'].includes(c)) {
+          if (r.ok || r.yahoo.includes('<') || !r.parseMsg.includes('意味が違う')) fail(label, `止まらない：${r.parseMsg}`); else ok++;
+          continue;
+        }
         if (r.errors.length) { fail(label, `ページのエラー：${r.errors.join(' / ')}`); continue; }
         if (!r.ok) { fail(label, `解析できなかった：${r.parseMsg}`); continue; }
         if (r.yahoo !== expectedHtml) { fail(label, `ヤフオクHTMLが違う：${firstDiff(expectedHtml, r.yahoo)}`); continue; }
