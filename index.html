@@ -143,7 +143,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix9</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix10</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -2492,6 +2492,10 @@ ${ALL_STORES.map(s => `<FONT SIZE=2 COLOR=#333333><B><A HREF=${s.url} TARGET=new
 // 重量が1つの数字として読めるか。parseFloat だけだと「2.4.5」を 2.4 と読んで通し、「約2.4.5kg」と出していた
 // 数字のほかに付けてよいのは「約」とkgの書き方だけ。前は数字以外を捨てて読んでいたので「90g」が90kg、「1kg5」が15kgになっていた
 function isPlainWeight(v) { return /^約?\s*(\d+\.?\d*|\.\d+)\s*(kg|キロ(グラム)?)?$/i.test(v.normalize('NFKC').trim()); }
+// 「05」「2.」「.5」を「5」「2」「0.5」に整える。前は打ったまま「約05kg」「約2.kg」と出ていた
+function tidyWeight(v) {
+  return v.replace(/\d+\.?\d*|\.\d+/, n => n.replace(/\.$/, '').replace(/^0+(?=\d)/, '').replace(/^\./, '0.'));
+}
 
 // 入力不備の赤い枠を消す。赤は「今止まっている欄」だけに出す（打ち直したとき・生成し直すとき・リセットのとき）。
 // 赤くしていない欄には触らない（枠の色を直接書いてある欄があるため、背景の色で見分ける）
@@ -2508,6 +2512,7 @@ function generate() {
   ['weight-input','jitbox-weight-input','jitbox2-weight-input','string-height-1-input','string-height-low-input','cymbal-diameter-input','drum-diameter-input'].forEach(id => {
     const el = document.getElementById(id);
     if(el && /[０-９．，]/.test(el.value)) el.value = toHalfNum(el.value);
+    if(el && id.endsWith('weight-input') && isPlainWeight(el.value)) el.value = tidyWeight(el.value);
   });
   lastGenWarnings = [];
   const genWarnEl = document.getElementById('gen-warning');
@@ -3620,22 +3625,31 @@ function parsePastedMemo() {
     return false;
   }
 
+  const REQUIRED_KEYS = ['商品ランク', 'カテゴリ', '外装', '動作', 'サイズ', '付属'];
   const lines = text.split('\n');
   const data = {};
   const seenKeys = [];
+  // メモに無いはずの行（手書きの「備考：…」など）。前は黙って捨てていたので、注意に出す
+  const OPTIONAL_KEYS = ['状態', '外装自由記入', '動作自由記入', '管理番号', 'タイトル', '出品パターン'];
+  const ignoredSegs = [];
   lines.forEach(line => {
     // 1行に複数フィールドが「|」区切りで入っている場合に対応
     const segments = line.split('|');
     segments.forEach(seg => {
       const m = seg.match(/^([^：:]+)[：:](.*)$/);
-      if(m) { data[m[1].trim()] = m[2].trim(); seenKeys.push(m[1].trim()); }
+      const key = m ? m[1].trim() : '';
+      if(m) {
+        // 自由記入などの行が2回あると後の行だけが残るので、消える方も注意に出す（必須の行の重なりは下で止める）
+        if(OPTIONAL_KEYS.includes(key) && seenKeys.includes(key)) ignoredSegs.push(`${key}：${data[key]}`);
+        data[key] = m[2].trim(); seenKeys.push(key);
+      }
+      if(seg.trim() && !REQUIRED_KEYS.includes(key) && !OPTIONAL_KEYS.includes(key)) ignoredSegs.push(seg.trim());
     });
   });
 
   // 貼り付けられたテキストが自社記録メモの形式かを検証する。
   // 形式チェックをしないと、無関係なテキストでも「解析完了」と表示され、
   // 実際には何も復元されていないのにコピーできたと誤認してしまう。
-  const REQUIRED_KEYS = ['商品ランク', 'カテゴリ', '外装', '動作', 'サイズ', '付属'];
   const foundKeys = REQUIRED_KEYS.filter(k => data[k] !== undefined);
   if(foundKeys.length < 2) {
     resultEl.textContent = '自社記録メモの形式ではないため解析できませんでした。①または②のモードで生成したメモをそのまま貼り付けてください。';
@@ -4142,6 +4156,7 @@ function parsePastedMemo() {
   if(condWarn) warnings.unshift(condWarn);
   if(!sizeMatched) warnings.push('サイズの復元に失敗しました');
   if(missingKeys.length) warnings.push(`メモに「${missingKeys.join('・')}」の行がありません`);
+  if(ignoredSegs.length) warnings.push(`メモに読み取れない行があり、出品文に入っていません：${ignoredSegs.map(s => `「${s.length > 40 ? s.slice(0, 40) + '…' : s}」`).join('')}`);
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
   resultEl.textContent = `解析完了：外装 ${appMatched}/${appTotal}項目・動作 ${opMatched}/${opTotal}項目を復元しました。`
     + (warnings.length ? ` ※${warnings.join('／')}。生成内容を必ず確認してください。` : '');
