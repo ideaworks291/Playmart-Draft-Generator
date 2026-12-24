@@ -1112,6 +1112,25 @@ function generateValid(p, store) {
     }
   }
 
+  // ---- 19. 店舗情報と直接引取の受付時間（2026-12-24 ヤフオクのストア情報に合わせた） ----
+  {
+    const want = {
+      ishikawa: { yes: ['電話：0761-48-4545', '営業時間：10:00-18:00', '定休日：なし'], no: ['水曜', '076-148'] },
+      osaka: { yes: ['営業時間：10:00-18:00', '定休日：日曜日', '対応可能時間【10:00~18:00】日曜は定休日のため対応不可となります。'], no: ['19:00', '土日祝のお引き取り'] },
+    };
+    for (const [store, { yes, no }] of Object.entries(want)) {
+      const p = await load(`?store=${store}`);
+      p.w.resetAll(); selCat(p, 'speaker'); setCarrier(p, '直接引取のみ');
+      ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.w.generate();
+      const y = p.g('yahooHTML');
+      check(`[${store}] 直接引取の出品文が作れる`, !!y && y.includes('お引取'), p.$('#out-yahoo').textContent.slice(0, 80));
+      yes.forEach(t => check(`[${store}] 「${t}」が出る`, y.includes(t)));
+      no.forEach(t => check(`[${store}] 「${t}」は出ない`, !y.includes(t)));
+      p.w.close();
+    }
+  }
+
   console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);
   process.exit(ng ? 1 : 0);
 })();
