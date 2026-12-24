@@ -26,6 +26,7 @@
 //  16. 出品文を読む側から見つけた物：欠品と確認済・動確不要品のままの動作・付属の「写真の通りです」・
 //      「なし」だけの自由記入・鍵盤の文（2026-12-24 追加）
 //  17. 重量の「05」「2.」「.5」を整える・メモの読み取れない行を注意に出す（2026-12-24 追加）
+//  18. 新旧のランク体系をまたぐメモ・出品文のタグの対応・店舗名・句点・シンバルの直径（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -295,7 +296,7 @@ function generateValid(p, store) {
     check(`${tag} ③ 読点入りの動作文（ドラム）が往復で崩れない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
     g = mk('guitar'); selCat(p, 'other'); r = paste(g.memo);
     check(`${tag} ③ 直前に「その他」を選んでいても◆動作◆が消えない`, r.copied && p.g('yahooHTML') === g.html, res().textContent);
-    r = paste('商品ランク：A | カテゴリ：オーディオ | 状態：やや傷や汚れあり\n外装：謎のキズ | 外装自由記入：なし\n動作：出音確認済です。 | 動作自由記入：なし\nサイズ：ヤマト運輸140サイズ | 付属：写真の通り');
+    r = paste(`商品ランク：A${ranks ? '（新体系）' : ''}` + ' | カテゴリ：オーディオ | 状態：やや傷や汚れあり\n外装：謎のキズ | 外装自由記入：なし\n動作：出音確認済です。 | 動作自由記入：なし\nサイズ：ヤマト運輸140サイズ | 付属：写真の通り');
     check(`${tag} ③ 復元できない項目があればコピーせず赤で知らせる`, !r.copied && red() && res().textContent.includes('謎のキズ'), res().textContent);
     g = mk('guitar'); r = paste(g.memo.replace(/サイズ：/, 'サイズ：約150kg '));
     check(`${tag} ③ 生成が止まったらコピーせず理由を出す`, !r.copied && red() && res().textContent.includes('生成できなかった'), res().textContent);
@@ -580,7 +581,7 @@ function generateValid(p, store) {
     let copied = 0;
     p.w.copyToClipboard = () => { copied++; return true; };
     const paste = m => { copied = 0; p.$('#paste-input').value = m; p.w.parseAndCopy(); return p.$('#parse-result').textContent; };
-    const memo = o => `商品ランク：${auto[0]} | カテゴリ：${o.c || 'オーディオ'}\n外装：${o.a || 'なし'} | 外装自由記入：なし\n`
+    const memo = o => `商品ランク：${auto[0]}${ranks ? '（新体系）' : ''} | カテゴリ：${o.c || 'オーディオ'}\n外装：${o.a || 'なし'} | 外装自由記入：なし\n`
       + `動作：${o.o || 'なし'} | 動作自由記入：なし\nサイズ：${o.s || ''}${p.g('STORE').defaultCarrier}100サイズ | 付属：写真の通り`;
     let msg = paste(memo({}));
     check(`${tag} ③「動作：なし」で「出音確認済です。」が出ない（注意は出る）`,
@@ -606,7 +607,7 @@ function generateValid(p, store) {
       check(`${tag} ③今の体系に無いランク「${r}」ならコピーを止める`, copied === 0 && !p.g('yahooHTML') && msg.includes(`ランク「${r}」`), msg);
     }
     for (const r of rankKeys) {
-      msg = memoR(r);
+      msg = memoR(r + (ranks ? '（新体系）' : ''));
       check(`${tag} ③ランク「${r}」は今までどおり戻る`, copied === 1 && p.g('currentRank') === r, msg);
     }
     msg = paste(memo({ o: '出音確認済です。' }).replace(/^商品ランク：[^|]+\| /, ''));
@@ -1053,6 +1054,62 @@ function generateValid(p, store) {
       check(`${tag} 今までのメモ${memos.length}件で余計な注意が出ない`, memos.length > 400 && !bad.length, `${bad.length}件 ${(bad[0] || '').slice(0, 200)}`);
     }
     p.w.close();
+  }
+
+  // ===== 18. ランク体系をまたぐメモ・タグの対応・店舗名・句点・シンバルの直径（2026-12-24 追加） =====
+  {
+    const pages = {};
+    for (const s of STORES) for (const r of ['', '&ranks=new']) {
+      const p = await load(`?store=${s}${r}`); p.isNew = !!r; p.tag = `[${s}${r}] 体系`; pages[s + r] = p;
+      p.w.copyToClipboard = () => { p.copied = true; return true; };
+      p.paste = m => { p.copied = false; p.$('#paste-input').value = m; p.w.parseAndCopy(); return p.$('#parse-result').textContent; };
+    }
+    // タグの対応を1つずつ見る（閉じ違い・閉じ忘れがあれば返す）
+    const tagErrors = h => {
+      const st = [], bad = [];
+      for (const [, close, name] of h.matchAll(/<(\/?)([a-z]+)[^>]*>/gi)) {
+        const t = name.toLowerCase();
+        if (['br', 'hr', 'img'].includes(t)) continue;
+        if (!close) st.push(t); else if (st[st.length - 1] === t) st.pop(); else bad.push(`</${t}>`);
+      }
+      return [...bad, ...st.map(t => `<${t}>`)];
+    };
+    const inputs = p => p.$$('.btn[class*="rank-"], .btn-rare').map(b => (b.className.match(/rank-([A-Z])\b/) || [])[1]).filter(Boolean);
+    for (const a of Object.values(pages)) {
+      const keys = [...new Set(inputs(a))];
+      check(`${a.tag} ランクのボタンが拾える`, keys.length >= 5, keys.join());
+      for (const rank of keys) {
+        a.w.resetAll(); selCat(a, 'audio'); selRank(a, rank); setCarrier(a, 'ヤマト運輸'); setSize(a);
+        a.w.generate();
+        const y = a.g('yahooHTML'), memos = [a.g('internalTextCompact'), a.g('internalTextLegacy')];
+        check(`${a.tag} ${rank} 出品文のタグがすべて対応する`, !!y && !tagErrors(y).length, tagErrors(y).join(' '));
+        check(`${a.tag} ${rank} 印は新体系のメモだけに付き、出品文には出ない`, memos.every(m => m.includes(`商品ランク：${rank}（新体系）`) === a.isNew) && !y.includes('新体系'), memos[0].split('\n')[0]);
+        for (const b of Object.values(pages)) for (const m of memos) {
+          const msg = b.paste(m), out = b.g('yahooHTML');
+          const known = inputs(b).includes(rank), stop = !known || (a.isNew !== b.isNew && ['A', 'B'].includes(rank));
+          if (stop) {
+            check(`${a.tag}→${b.tag} ${rank} は赤で止まる`, !b.copied && !out && b.$('#parse-result').style.color === 'rgb(204, 0, 0)' && msg.includes(`ランク「${rank}」`) && (!known || msg.includes('意味が違う')), msg);
+          } else {
+            check(`${a.tag}→${b.tag} ${rank} は同じランクで戻る`, b.copied && b.g('currentRank') === rank && out.includes(`◇${a.g(`RANK_INFO['${rank}'].label`)}◇`), msg);
+          }
+        }
+      }
+      // シンバルに直径を入れてから別のカテゴリに変えると、直径は出ない
+      a.w.resetAll(); selCat(a, 'cymbal'); setCarrier(a, 'ヤマト運輸'); setSize(a); a.$('#cymbal-diameter-input').value = '40';
+      a.w.generate(); const cy = a.g('yahooHTML'); selCat(a, 'audio'); a.w.generate();
+      check(`${a.tag} シンバルの直径は、別のカテゴリに変えると出ない`, cy.includes('16インチ／40cm') && !!a.g('yahooHTML') && !/40cm|インチ/.test(a.g('yahooHTML')) && !a.g('internalTextCompact').includes('直径'));
+    }
+    // 使っていない配送方法の置き換えの注意で、句点が2つにならない
+    const o = pages.osaka, s = pages.sachiura;
+    o.w.resetAll(); selCat(o, 'audio'); setCarrier(o, 'ゆうパック'); setSize(o); o.w.generate();
+    const msg = s.paste(o.g('internalTextCompact'));
+    check('[sachiura] 配送方法を置き換えた注意の句点は1つ', s.copied && msg.includes('ヤマト運輸に置き換えました') && !msg.includes('。。'), msg);
+    Object.values(pages).forEach(p => p.w.close());
+    for (const name of ['constructor', 'toString', '__proto__']) {
+      const p = await load(`?store=${name}`);
+      check(`?store=${name} は店舗選択を出す`, !p.errors.length && p.$('#landing-overlay').style.display === 'flex' && p.$('#landing-warning').textContent.includes('登録されていない'), p.errors.join());
+      p.w.close();
+    }
   }
 
   console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);

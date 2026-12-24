@@ -143,7 +143,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix10</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix11</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -743,7 +743,7 @@ function getStoreKeyFromURL() {
   const raw = params.get('store');
   if(!raw) return null; // パラメータなし → トップページ
   const key = raw.trim().toLowerCase();
-  return STORES[key] ? key : null; // 未登録キー → トップページ
+  return Object.hasOwn(STORES, key) ? key : null; // 未登録キー → トップページ
 }
 
 const RESOLVED_STORE_KEY = getStoreKeyFromURL();
@@ -800,12 +800,13 @@ document.querySelectorAll('#carrier-group input[name=carrier]').forEach(r => {
 // legacy：現行のヤフオクページで使われている体系（A新品/新同品・B良品・C並品・D難あり品・J・G）。既定。
 // new   ：2026年8月改定の新体系（S/A/B/G/J。旧C→A、旧D→B、旧A・B→S）。本社推奨だが現場がまだ追いついていない。
 // 切替：下の RANK_SCHEME_DEFAULT を 'new' にするか、URLに ?ranks=new を付ける（試用・テスト用）。
-//   ・メモ（自社記録）はランクの文字だけを持つため、体系をまたいだ貼付復元はしない（A/B/Cの意味が変わる）。
-//     体系にない文字のメモを貼ると、既定ランクに戻して警告を出す。
+//   ・新体系のメモ（自社記録）はランクに「（新体系）」の印を付ける。印の無いメモは現行の体系として読む。
+//     A/Bは体系で意味が違うので、体系の合わないメモは③で止める。S・G・Jは意味が同じなので、画面にあれば読む。
 // ※統合前の通常版は legacy 相当を直書きしていた（Aの色だけ #D4908A。決定事項によりランク概要表と同じ #F79285 に統一）。
 const RANK_SCHEME_DEFAULT = 'legacy';
 const RANK_SCHEME = (new URLSearchParams(location.search).get('ranks') === 'new') ? 'new'
                   : (new URLSearchParams(location.search).get('ranks') === 'legacy') ? 'legacy' : RANK_SCHEME_DEFAULT;
+const NEW_RANK_MARK = '（新体系）'; // 新体系で作ったメモのランクに付ける印
 document.body.classList.add('sch-' + RANK_SCHEME);
 { const vb = document.getElementById('app-version-badge'); if(vb && RANK_SCHEME === 'new') vb.textContent += '-newrank'; }
 
@@ -989,8 +990,8 @@ const OP_OPTS = {
 // ※複数行の文言は、2行目以降を行頭から書くこと（字下げすると出力に空白が入ってしまう）。
 const WORDING = {
   // ページ冒頭の初期保証バナー（保証のあるランクのみ表示）
-  banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE></CENTER>
-<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></FONT></B></TD></TR></TABLE></CENTER></TABLE>`,
+  banner: `<CENTER><TABLE BORDER=0 CELLPADDING=0 CELLSPACING=0 WIDTH=1000><TR><TD><TABLE WIDTH=100% BGCOLOR=#fbe8da CELLPADDING=20><TR><TD ALIGN=center><B><FONT SIZE=5 COLOR=#951327>P L A Y M A R T</FONT><FONT SIZE=5 COLOR=#EA5F3A> の あ ん し ん 初 期 保 証 !!</FONT></B></TD></TR></TABLE>
+<CENTER><TABLE WIDTH=90% BGCOLOR=#951327 CELLPADDING=20><TR><TD ALIGN=center><B><FONT COLOR=#fbe8da>到着した商品に不具合や破損等の問題があった場合は、<BR><FONT COLOR=#EA5F3A>商品到着後7日以内</FONT>にご連絡ください。<BR><FONT COLOR=#EA5F3A>返品返金</FONT>にて対応いたします。<BR>商品到着後、できるだけお早めの状態・動作確認をお願いいたします!!<BR>※詳細は<FONT COLOR=#EA5F3A>下記注意事項</FONT>をご確認ください。<BR></FONT></B></TD></TR></TABLE></CENTER></TD></TR></TABLE></CENTER>`,
 
   // 「発送・配送について」：通常配送（ゆうパック・佐川急便・ヤマト運輸）の本文。この後に初期動作保証（warranty）が続く
   shippingNormalBody: `★ご入札前に必ず商品ページ内「<B><FONT COLOR=#FBC46C>現在価格</FONT></B>」下部の「<B><FONT COLOR=#FBC46C>送料詳細</FONT></B>」より、配送先地域の送料をご確認ください。<BR>
@@ -2956,12 +2957,13 @@ function generate() {
   const csvMemoLinesLegacy = CSV_INTEGRATION_ENABLED
     ? `\n管理番号：${mgmtNumber}\nタイトル：${yahooTitleInput}\n出品パターン：${currentPattern}` : '';
 
-  internalTextCompact = `商品ランク：${rank} | カテゴリ：${catLabelForMemo} | 状態：${condition}
+  const memoRankText = rank + (RANK_SCHEME === 'new' ? NEW_RANK_MARK : '');
+  internalTextCompact = `商品ランク：${memoRankText} | カテゴリ：${catLabelForMemo} | 状態：${condition}
 外装：${appPartsAll.length ? appPartsAll.join('、') : 'なし'} | 外装自由記入：${appFrees.length ? appFrees.join('／') : 'なし'}
 動作：${opPartsAll.length ? opPartsAll.join('、') : 'なし'} | 動作自由記入：${opFrees.length ? opFrees.join('／') : 'なし'}
 サイズ：${sizeShort} | 付属：${accMemo}${csvMemoLineCompact}`;
 
-  internalTextLegacy = `商品ランク：${rank}
+  internalTextLegacy = `商品ランク：${memoRankText}
 カテゴリ：${catLabelForMemo}
 状態：${condition}
 外装：${appPartsAll.length ? appPartsAll.join('、') : 'なし'}
@@ -3681,10 +3683,17 @@ function parsePastedMemo() {
   }
   // 今のランク体系に無いランクも、既定のランクにして進めない（保証の有無や説明が違う出品文になるため）。
   // 体系をまたぐとA/B/Cの意味が変わる。ランクの行が無い古いメモは今までどおり既定＋警告
-  const memoRank = data['商品ランク'];
+  const markedNew = (data['商品ランク'] || '').endsWith(NEW_RANK_MARK);
+  const memoRank = markedNew ? data['商品ランク'].slice(0, -NEW_RANK_MARK.length).trim() : data['商品ランク'];
   if(memoRank !== undefined && (!Object.hasOwn(RANK_INFO, memoRank) || (RANK_SCHEME === 'new' && memoRank === 'C'))) { // 新体系のCは表示専用で入力に使えない
     resultEl.style.color = '#c00';
     resultEl.textContent = `⚠ ランク「${memoRank}」は現在のランク体系にないため、解析できませんでした（コピーしていません）。メモのランクを今のランクに直すか、②で入力してください。`;
+    return false;
+  }
+  // A/Bはどちらの体系にもあるが意味が違う（新体系のB＝難あり品、現行のB＝良品）。黙って別のランクの出品文にしない
+  if(['A', 'B'].includes(memoRank) && markedNew !== (RANK_SCHEME === 'new')) {
+    resultEl.style.color = '#c00';
+    resultEl.textContent = `⚠ このメモのランク「${memoRank}」は${markedNew ? '新' : '現行の'}ランク体系のもので、この画面の「${memoRank}（${RANK_INFO[memoRank].label}）」とは意味が違うため、解析できませんでした（コピーしていません）。②でランクを選んで入力してください。`;
     return false;
   }
   const cat = CAT_REVERSE[data['カテゴリ']] || 'guitar';
@@ -4159,7 +4168,7 @@ function parsePastedMemo() {
   if(ignoredSegs.length) warnings.push(`メモに読み取れない行があり、出品文に入っていません：${ignoredSegs.map(s => `「${s.length > 40 ? s.slice(0, 40) + '…' : s}」`).join('')}`);
   resultEl.style.color = warnings.length ? '#c60' : '#2a7';
   resultEl.textContent = `解析完了：外装 ${appMatched}/${appTotal}項目・動作 ${opMatched}/${opTotal}項目を復元しました。`
-    + (warnings.length ? ` ※${warnings.join('／')}。生成内容を必ず確認してください。` : '');
+    + (warnings.length ? ` ※${warnings.map(s => s.replace(/。$/, '')).join('／')}。生成内容を必ず確認してください。` : '');
   // 復元できなかった項目があるときは、欠けた出品文をコピーしないよう止める（parseAndCopy が見る）
   lastParseUnrestored = [...appUnmatched.map(t => `外装「${t}」`), ...opUnmatched.map(t => `動作「${t}」`), ...sizeUnmatched.map(t => `サイズ「${t}」`)];
   if(lastParseUnrestored.length) {
