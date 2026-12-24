@@ -143,7 +143,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix12</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix13</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -609,12 +609,13 @@ const ALL_STORES = [
   {name:'豊川店', url:'https://auctions.yahoo.co.jp/seller/6yeb1TLzYY54uxWQzGa5nZvcx1mxv'},
   {name:'守山店', url:'https://auctions.yahoo.co.jp/seller/E9N2XL3XV41xkca1dBFp1AzW8qibS'},
   {name:'福岡柳川店', url:'https://auctions.yahoo.co.jp/seller/9T4weMLC2JGQow5yc3D6tAKk4Qa15'},
-  {name:'石川小松店', url:'https://auctions.yahoo.co.jp/seller/G2HoZBhzvACRXWTbWcBtjkXhqBUP6'},
   {name:'高松店', url:'https://auctions.yahoo.co.jp/seller/SWQ34MbNBLhz7dmpZUjbgSvLGQM9'},
   {name:'宮城岩沼店', url:'https://auctions.yahoo.co.jp/seller/Af6dRgvqBGVrGy3Akm3Brq2Ce5STY'},
   // 静岡富士津田店・甲府店はデイリーシートに見当たらないため外した（2026-12-16 アキヒロ決定）。戻す場合は下の行のコメントを外す
   // {name:'静岡富士津田店', url:'https://auctions.yahoo.co.jp/seller/DtG5ks4DYBBRAhpiVvVGJoYrhVigU'},
   // {name:'甲府店', url:'https://auctions.yahoo.co.jp/seller/CKPA9ayRgHocpDR9fD8BQ2nXCjSkj'},
+  // 石川小松店は販売拠点ではなくなったため外した（2026-12-24 アキヒロ決定）。戻す場合は下の行のコメントを外す
+  // {name:'石川小松店', url:'https://auctions.yahoo.co.jp/seller/G2HoZBhzvACRXWTbWcBtjkXhqBUP6'},
   // 別グループとして扱う可能性があるため一時除外（復帰する場合は下記コメントを外す）
   // {name:'UNISOUND RECORDS', url:'https://auctions.yahoo.co.jp/seller/7KhS1pkdNahjuqt2U86tTTtwqjfnj'},
 ];
@@ -634,7 +635,7 @@ const STORES = {
     freqCityText: '石川県小松市',
     freqHz: '60', // 電源周波数（注意事項の「電源周波数：○○Hzエリア」に差し込む）
     contactEmail: 'xooew05075@yahoo.co.jp',
-    showOnLandingPage: true, // トップページ（パラメータなし時）のタイルに表示するか
+    showOnLandingPage: false, // トップページ（パラメータなし時）のタイルに表示するか。販売拠点ではなくなったため外した（2026-12-24 アキヒロ決定）。?store=ishikawa では今も開く
     shortName: '石川小松店', // トップページのタイルに表示する短い店舗名
     showStringHeightField: true, // ギターカテゴリで「弦高」入力欄を表示するか
     carriers: ['ゆうパック', '佐川急便', 'ヤマト運輸', 'JITBOX', '直接引取のみ'], // 画面に出す配送方法
