@@ -92,7 +92,7 @@ function generateValid(p, store) {
     check(`トップページ：${label}で店舗選択を出す`, p.$('#landing-overlay').style.display === 'flex');
     check(`トップページ：${label}の警告表示`, p.hidden('landing-warning') === !expectWarn, p.$('#landing-warning').textContent);
     const tiles = p.$$('#landing-tiles > *').map(t => t.textContent);
-    check(`トップページ：${label}のタイルに全拠点`, ['石川小松店', '大阪門真店', 'ESR幸浦用'].every(n => tiles.includes(n)), tiles.join(', '));
+    check(`トップページ：${label}のタイルは販売拠点だけ（石川小松は出さない）`, tiles.join() === '大阪門真店,ESR幸浦用', tiles.join(', '));
     p.w.close();
   }
   { // 表記ゆれ（大文字・前後の空白）は吸収する
@@ -1129,6 +1129,16 @@ function generateValid(p, store) {
       no.forEach(t => check(`[${store}] 「${t}」は出ない`, !y.includes(t)));
       p.w.close();
     }
+  }
+
+  // ---- 20. 石川小松店は販売拠点ではないので、他店舗情報に出さない。?store=ishikawa は今も開く（2026-12-24） ----
+  for (const store of ['osaka', 'ishikawa']) {
+    const p = await load(`?store=${store}`);
+    p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, 'ヤマト運輸'); setSize(p); p.w.generate();
+    const names = [...p.g('yahooHTML').matchAll(/TARGET=new>■PLAYMART ([^<]+)</g)].map(m => m[1]);
+    check(`[${store}] 他店舗情報は石川小松を除く7店`, names.join() === '横浜店,大阪門真店,豊川店,守山店,福岡柳川店,高松店,宮城岩沼店', names.join());
+    check(`[${store}] URLで指定すれば開く`, !p.errors.length && p.$('#landing-overlay').style.display !== 'flex' && p.$('#header-store-name').textContent === p.g('STORE').shortName);
+    p.w.close();
   }
 
   console.log(`\n事故防止の仕組み：合格 ${ok} ／ 不合格 ${ng}`);
