@@ -143,7 +143,7 @@ body.mode-draft-paste .mode-tab.active{color:#1f7a45;border-bottom-color:#1f7a45
 </head>
 <body class="mode-check">
 
-<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix11</div>
+<div id="app-version-badge" style="position:fixed;bottom:4px;right:8px;font-size:10px;color:#999;opacity:0.55;pointer-events:none;z-index:9999;font-family:monospace;">v2026.12.24-rankfix12</div>
 
 <div id="landing-overlay">
   <div class="landing-inner">
@@ -626,9 +626,9 @@ const STORES = {
   ishikawa: {
     storeName: 'PLAYMART 石川小松店',
     address: '〒923-0854　石川県小松市大領町ロ32',
-    phone: '076-148-4545',
+    phone: '0761-48-4545',
     hours: '10:00-18:00',
-    closedDay: '水曜日',
+    closedDay: 'なし',
     shippingArea: '石川県',
     shippingCity: '小松市', // CSV「商品発送元の市区町村」列用
     freqCityText: '石川県小松市',
@@ -691,12 +691,12 @@ const STORES = {
     warrantyOnPickupJitbox: true,
     showOtherStores: true,
     pickupLocationText: '大阪府門真市', // 未確認：統合前の通常版から仮置き
-    pickupHoursText: '対応可能時間【10:00~19:00】土日祝のお引き取りも可能でございます。', // 未確認：統合前の通常版から仮置き
+    pickupHoursText: '対応可能時間【10:00~18:00】日曜は定休日のため対応不可となります。', // 2026-12-24 ヤフオクのストア情報・年末のお知らせで確認
     pickupSiteRuleText: '',
     pickupCarrierCollect: false,
     jitboxVehicle: '',
     jitboxHokkaidoFeeText: '',
-    unconfirmed: ['address', 'phone', 'pickupLocationText', 'pickupHoursText', 'pickupSiteRuleText', 'pickupCarrierCollect', 'jitboxVehicle', 'jitboxHokkaidoFeeText', 'shippingGroupMap'],
+    unconfirmed: ['address', 'phone', 'pickupLocationText', 'pickupSiteRuleText', 'pickupCarrierCollect', 'jitboxVehicle', 'jitboxHokkaidoFeeText', 'shippingGroupMap'],
   },
   // 横浜幸浦（シート上「横浜幸浦ESR」＝出力上「PLAYMART 横浜倉庫」＝画面表示「ESR幸浦用」）。
   // 2026-12 までは legacy/sachiura_oldtpl.html（独立コピー）で運用していたものを1拠点として取り込んだ。
