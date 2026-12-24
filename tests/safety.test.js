@@ -25,6 +25,7 @@
 //  15. 自由記入の「おります」の言い換え：「なおります」「とおります」を変えない（2026-12-24 追加）
 //  16. 出品文を読む側から見つけた物：欠品と確認済・動確不要品のままの動作・付属の「写真の通りです」・
 //      「なし」だけの自由記入・鍵盤の文（2026-12-24 追加）
+//  17. 重量の「05」「2.」「.5」を整える・メモの読み取れない行を注意に出す（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -1006,6 +1007,51 @@ function generateValid(p, store) {
     const memos = ['internalTextCompact', 'internalTextLegacy'].map(f => p.g(f));
     check(`${tag} 鍵盤の文が「戻りが悪い鍵盤があります。」になる`, y.includes('・★戻りが悪い鍵盤があります。<BR>') && round());
     memos.forEach((m, i) => check(`${tag} 前の文言のメモも③で読める（${i ? '旧形式' : '今の形式'}）`, paste(m.replace('戻りが悪い鍵盤', '鍵盤の戻りが悪い鍵盤')) === y, p.$('#parse-result').textContent));
+    p.w.close();
+  }
+
+  // ===== 17. 重量の書き方・メモの読み取れない行（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 残り2件`;
+    let copied = null;
+    p.d.execCommand = () => { copied = p.d.activeElement.value; return true; };
+    const start = c => { p.w.resetAll(); selCat(p, 'audio'); setCarrier(p, c || p.g('STORE').defaultCarrier); if (!c) setSize(p); };
+    const gen = () => { p.w.generate(); return p.g('yahooHTML') || ''; };
+    const paste = m => { copied = null; p.$('#paste-input').value = m; p.w.parseAndCopy(); return copied; };
+    const msg = () => p.$('#parse-result').textContent;
+
+    const tidy = [['05', '5'], ['2.', '2'], ['.5', '0.5'], ['00.5', '0.5'], ['約05', '5'], ['05kg', '5'], ['０５', '5'], ['2.4', '2.4'], ['2.0', '2.0'], ['10', '10'], ['100', '100'], ['0.5', '0.5'], ['約2.4kg', '2.4']];
+    for (const [v, want] of tidy) {
+      start(); p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = v;
+      const y = gen(), memos = ['internalTextCompact', 'internalTextLegacy'].map(f => p.g(f));
+      check(`${tag} 重量「${v}」は「約${want}kg」と出て、③でも同じ`, y.includes(`・約${want}kg`) && memos.every(m => m.includes(`約${want}kg`) && paste(m) === y), p.$('#out-yahoo').textContent.slice(0, 80));
+    }
+    for (const c of ['JITBOX', '直接引取のみ']) for (const [v, want] of [['085', '85'], ['85.', '85'], ['85', '85']]) {
+      start(c); ['jitbox-h', 'jitbox-w', 'jitbox-d'].forEach(id => { p.$('#' + id).value = '500'; });
+      p.$('#jitbox-weight-chk').checked = true; p.w.toggleJitboxWeight(); p.$('#jitbox-weight-input').value = v;
+      const y = gen();
+      check(`${tag} ${c}の重量「${v}」は「約${want}kg」`, y.includes(`約${want}kg`) && !y.includes(`約${v}kg`.replace(`約${want}kg`, '\0')), p.$('#out-yahoo').textContent.slice(0, 80));
+    }
+    start(); p.$('#weight-chk').checked = true; p.w.toggleWeight(); p.$('#weight-input').value = '0';
+    check(`${tag} 重量「0」は今までどおり止める`, !gen());
+
+    // メモの読み取れない行
+    start(); const y = gen();
+    for (const [name, m] of [['今の形式', p.g('internalTextCompact')], ['旧形式', p.g('internalTextLegacy')]]) {
+      check(`${tag} ${name} 普通のメモでは注意しない`, paste(m) === y && !msg().includes('読み取れない'), msg());
+      check(`${tag} ${name} 空行や行末の空白では注意しない`, paste('\n' + m.replace(/\n/g, '  \n\n') + '\n\n') === y && !msg().includes('読み取れない'), msg());
+      for (const add of ['備考：箱に傷あり', '備考:箱に傷あり', '箱に傷あり']) {
+        check(`${tag} ${name}「${add}」を足すと、コピーはして注意を出す`, paste(m + '\n' + add) === y && msg().includes(`「${add}」`) && p.$('#parse-result').style.color === 'rgb(204, 102, 0)', msg());
+      }
+      check(`${tag} ${name} 自由記入の行が2回あれば、消える方を注意に出す`, !!paste(m.replace('外装自由記入：なし', '外装自由記入：一つ目') + '\n外装自由記入：二つ目') && msg().includes('「外装自由記入：一つ目」') && copied.includes('二つ目'), msg());
+    }
+    // 今までのメモ（基準出力と統合前の物）で、余計な注意が出ない
+    if (q === '?store=sachiura') {
+      const files = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(d, e.name)) : /memo/.test(path.join(d, e.name)) && e.name.endsWith('.txt') ? [path.join(d, e.name)] : []);
+      const memos = ['snapshots', 'fixtures'].flatMap(d => files(path.join(__dirname, d))).flatMap(f => fs.readFileSync(f, 'utf-8').split(/\r?\n-----[^\n]*-----\r?\n/));
+      const bad = memos.filter(m => { p.$('#paste-input').value = m; p.w.parsePastedMemo(); return msg().includes('読み取れない'); });
+      check(`${tag} 今までのメモ${memos.length}件で余計な注意が出ない`, memos.length > 400 && !bad.length, `${bad.length}件 ${(bad[0] || '').slice(0, 200)}`);
+    }
     p.w.close();
   }
 
