@@ -23,6 +23,8 @@
 //      メモ2件の貼付・矛盾する動作の残り・リセット後の橙の注意（2026-12-24 追加）
 //  14. 寸法・サイズの小数点（「50.5」が505になる）・小さい直径のインチ（2026-12-24 追加）
 //  15. 自由記入の「おります」の言い換え：「なおります」「とおります」を変えない（2026-12-24 追加）
+//  16. 出品文を読む側から見つけた物：欠品と確認済・動確不要品のままの動作・付属の「写真の通りです」・
+//      「なし」だけの自由記入・鍵盤の文（2026-12-24 追加）
 //
 // 使い方：node tests/safety.test.js   （npm run test:safety）
 
@@ -936,6 +938,74 @@ function generateValid(p, store) {
     check(`${tag} 出品文に「光はとおります」「叩くとなおります」がそのまま出る`, y.includes('光はとおります') && y.includes('叩くとなおります') && y.includes('跡が残っています'), y.slice(0, 200));
     copied = null; p.$('#paste-input').value = p.g('internalTextCompact'); p.w.parseAndCopy();
     check(`${tag} ③でも同じ出品文になる`, !!copied && copied === y, p.$('#parse-result').textContent);
+    p.w.close();
+  }
+
+  // ===== 16. 出品文を読む側から見つけた物（2026-12-24 追加） =====
+  for (const q of ['?store=ishikawa', '?store=osaka', '?store=sachiura', '?store=sachiura&ranks=new']) {
+    const p = await load(q), tag = `[${q.slice(7)}] 読む側`;
+    let copied = null;
+    p.d.execCommand = () => { copied = p.d.activeElement.value; return true; };
+    const start = cat => { p.w.resetAll(); selCat(p, cat); setCarrier(p, p.g('STORE').defaultCarrier); setSize(p); };
+    const gen = () => { p.w.generate(); return p.g('yahooHTML') || ''; };
+    const warn = () => p.$('#gen-warning').textContent;
+    const item = t => p.$$('.och,.grp-b,.ach').find(c => c.value === t);
+    const base = t => p.$$('.op-base-chk').find(c => c.value.startsWith(t));
+    const paste = m => { copied = null; p.$('#paste-input').value = m; p.w.parseAndCopy(); return copied; };
+    const round = () => { const a = gen(), ms = ['internalTextCompact', 'internalTextLegacy'].map(f => p.g(f)); return !!a && ms.every(m => paste(m) === a); };
+
+    // 音を出せないはずの不具合と「確認済」
+    for (const [cat, ok, items] of [['shamisen', '音出し確認済', ['糸が欠品しています。', '駒が欠品しています。', '表面に破れがあります。', '裏面に破れがあります。']], ['violin', '出音確認済', ['魂柱が倒れています。']]]) {
+      for (const t of items) {
+        start(cat); if (!base(ok).checked) base(ok).click(); gen(); const quiet = !warn().includes(ok);
+        item(t).checked = true;
+        check(`${tag} ${cat}「${t}」と「${ok}」なら注意を出す（止めない）`, quiet && !!gen() && warn().includes(t) && warn().includes(ok), warn());
+        paste(p.g('internalTextCompact'));
+        check(`${tag} ${cat}「${t}」は③でも注意を出す`, !!copied && p.$('#parse-result').textContent.includes(t), p.$('#parse-result').textContent);
+        base('動作未確認').click(); gen();
+        check(`${tag} ${cat}「${t}」と「動作未確認」なら注意しない`, !warn().includes(t), warn());
+      }
+    }
+    start('shamisen'); if (!base('音出し確認済').checked) base('音出し確認済').click(); item('糸が劣化しています。').checked = true;
+    check(`${tag} 音を出せる不具合（糸の劣化）では注意しない`, !!gen() && !warn(), warn());
+
+    // 動確不要品のまま動作を選ぶ
+    for (const cat of ['percussion', 'other', 'audio']) for (const t of ['動作未確認', '出音確認済']) {
+      start(cat); if (!p.$('#op-toggle').checked) p.$('#op-toggle').click();
+      const y0 = gen();
+      check(`${tag} ${cat} 何も選ばなければ動確不要品のまま`, !!y0 && p.$('#op-toggle').checked && !y0.includes('・★動作未確認') && !y0.includes('・★出音確認済'));
+      const b = base(t); b.click();
+      check(`${tag} ${cat} 動確不要品のまま「${t}」を選ぶと出品文に出る`, b.checked && !p.$('#op-toggle').checked && gen().includes('・★' + b.value) && round(), `${b.checked} ${p.$('#op-toggle').checked}`);
+      p.$('#op-toggle').click();
+      check(`${tag} ${cat} もう一度動確不要品にすれば出ない`, p.$('#op-toggle').checked && !gen().includes('・★' + b.value));
+    }
+    start('wind'); p.$('#op-toggle').click(); p.$('#no-kotchaku-chk').click();
+    check(`${tag} 管楽器の固着の欄も、選べば動確不要品が外れる`, !p.$('#op-toggle').checked && gen().includes('固着はありません。'));
+
+    // 付属の自由記入と「写真の通り」
+    for (const cat of ['audio', 'shamisen']) for (const photo of [true, false]) for (const v of ['写真の通りです', '写真の通りリモコン付き', 'リモコン', 'リモコン、説明書', '電源コード（写真の通り）', '']) {
+      start(cat); p.$('#acc-photo').checked = photo; p.$('#acc-free').value = v;
+      const same = round();
+      check(`${tag} ${cat} 付属「${v}」写真=${photo} が③でも同じ`, same && p.$('#acc-photo').checked === photo && p.$('#acc-free').value === v, `${p.$('#acc-free').value} ${p.$('#acc-photo').checked}`);
+    }
+    start('audio'); p.$('#acc-photo').checked = true; p.$('#acc-free').value = 'リモコン'; gen();
+    paste(p.g('internalTextCompact').replace('リモコン、写真の通り', '写真の通り、リモコン'));
+    check(`${tag} 「写真の通り」が先頭の手書きのメモも読める`, !!copied && copied.includes('・★リモコン<BR>') && p.$('#acc-photo').checked);
+
+    // 「なし」だけの自由記入
+    for (const v of ['なし', 'なし。', '無し']) {
+      start('audio'); const plain = gen();
+      p.$('.app-free-input').value = p.$('.op-free-input').value = p.$('#acc-free').value = v;
+      check(`${tag} 自由記入が「${v}」だけなら、空欄と同じ出品文になる`, gen() === plain && round());
+    }
+    start('audio'); p.$('.app-free-input').value = '天板なし'; p.$('.op-free-input').value = '特になし'; p.$('#acc-free').value = 'リモコンなし';
+    { const y = gen(); check(`${tag} 「天板なし」などは今までどおり出る`, ['天板なし', '特になし', 'リモコンなし'].every(t => y.includes(`・★${t}<BR>`)) && round()); }
+
+    // 鍵盤の文
+    start('keyboard'); item('戻りが悪い鍵盤があります。').checked = true; const y = gen();
+    const memos = ['internalTextCompact', 'internalTextLegacy'].map(f => p.g(f));
+    check(`${tag} 鍵盤の文が「戻りが悪い鍵盤があります。」になる`, y.includes('・★戻りが悪い鍵盤があります。<BR>') && round());
+    memos.forEach((m, i) => check(`${tag} 前の文言のメモも③で読める（${i ? '旧形式' : '今の形式'}）`, paste(m.replace('戻りが悪い鍵盤', '鍵盤の戻りが悪い鍵盤')) === y, p.$('#parse-result').textContent));
     p.w.close();
   }
 
